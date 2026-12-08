@@ -9,21 +9,16 @@ from contextgem import (
     BooleanConcept,
     Document,
     DocumentLLM,
-    DocxConverter,
     ExtractionPipeline,
     StringConcept,
 )
 
 
 # Create a document object
-converter = DocxConverter()
-docx_path = str(
-    Path(__file__).resolve().parents[4]
-    / "tests"
-    / "docx_files"
-    / "en_nda_with_anomalies.docx"
+text_path = (
+    Path(__file__).resolve().parents[4] / "tests" / "ndas" / "en_nda_with_anomalies.txt"
 )  # your file path here (Path adapted for testing)
-doc = converter.convert(docx_path, strict_mode=True)
+doc = Document(raw_text=text_path.read_text(encoding="utf-8"))
 
 # Create an extraction pipeline
 extraction_pipeline = ExtractionPipeline(
@@ -56,10 +51,8 @@ doc.assign_pipeline(extraction_pipeline)
 
 # Configure a document LLM with your API parameters
 llm = DocumentLLM(
-    model="azure/gpt-4.1-mini",
-    api_key=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_KEY"),
-    api_version=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_VERSION"),
-    api_base=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_BASE"),
+    model="openai/gpt-6-luna",
+    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
 )
 
 # Extract data from the document
@@ -83,3 +76,7 @@ processed_doc_deserialized = Document.from_json(
 
 # All extracted data is preserved!
 assert processed_doc_deserialized.aspects[0].concepts[0].extracted_items
+
+# API credentials (API key and API base) are not included in the serialized
+# LLM config, so set them again before using the deserialized LLM
+llm_deserialized.api_key = os.getenv("CONTEXTGEM_OPENAI_API_KEY")

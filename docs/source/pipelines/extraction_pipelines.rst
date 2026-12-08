@@ -1,21 +1,5 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:description: ContextGem: Extraction Pipelines for reusable document analysis workflows
+.. meta::
+   :description: How to bundle aspects and concepts into a reusable ExtractionPipeline, apply it to many documents, and serialize it.
 
 Extraction Pipelines
 ====================
@@ -36,30 +20,6 @@ Extraction pipelines package common extraction patterns into reusable units, all
 Pipelines are particularly valuable when processing multiple documents of the same type, where you need to extract the same categories of information consistently.
 
 
-⭐ Key Features
------------------
-
-Template-Based Extraction
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Pipelines act as extraction templates that define what information to extract from documents. Once created, a pipeline can be assigned to any number of documents, ensuring consistent analysis criteria.
-
-Aspect and Concept Organization
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Pipelines can contain both:
-
-* **Aspects**: For extracting document sections and organizing content hierarchically
-* **Concepts**: For extracting specific data points with intelligent inference
-
-This allows you to create comprehensive extraction workflows that combine broad content organization with detailed data extraction.
-
-Reusability and Scalability
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-A single pipeline can be applied to multiple documents, making it ideal for batch processing, automated workflows, and applications that need to process similar document types repeatedly.
-
-
 💻 Basic Usage
 --------------
 
@@ -74,24 +34,31 @@ Here's how to create and use a basic extraction pipeline:
 Pipeline Assignment to Documents
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Once created, pipelines can be easily assigned to documents:
+Once created, a pipeline is assigned to documents with :meth:`~contextgem.public.documents.Document.assign_pipeline`, which copies the aspects and concepts of the pipeline to the document:
 
 .. code-block:: python
 
    from contextgem import Document, ExtractionPipeline
-   
+
    # Create your pipeline
    my_pipeline = ExtractionPipeline(aspects=[...], concepts=[...])
-   
+
    # Create documents
    doc1 = Document(raw_text="First document content...")
    doc2 = Document(raw_text="Second document content...")
-   
+
    # Assign the same pipeline to multiple documents
    doc1.assign_pipeline(my_pipeline)
    doc2.assign_pipeline(my_pipeline)
-   
+
    # Now both documents have the same extraction configuration
+
+``assign_pipeline()`` raises ``ValueError`` if the document already has aspects or concepts, unless ``overwrite_existing=True`` is passed:
+
+.. code-block:: python
+
+   # Replace the aspects and concepts that the document already has
+   document.assign_pipeline(my_pipeline, overwrite_existing=True)
 
 
 ⚙️ Parameters
@@ -112,29 +79,13 @@ When creating an :class:`~contextgem.public.pipelines.ExtractionPipeline`, you c
      - ``[]``
      - *Optional*. List of :class:`~contextgem.public.aspects.Aspect` instances to extract from documents. Aspects represent structural categories of information and can contain their own sub-aspects and concepts for detailed analysis. See :doc:`../aspects/aspects` for more information.
    * - ``concepts``
-     - ``list[_Concept]``
+     - ``list`` of concepts
      - ``[]``
-     - *Optional*. List of ``_Concept`` instances to identify within or infer from documents. These are document-level concepts that apply to the entire document content. See supported concept types in :doc:`../concepts/supported_concepts`.
-
-
-📊 Pipeline Assignment
-------------------------
-
-The :meth:`~contextgem.public.documents.Document.assign_pipeline` method is used to apply a pipeline to a document. This method:
-
-* **Assigns aspects and concepts**: Transfers the pipeline's aspects and concepts to the document
-* **Validates compatibility**: Ensures no conflicts with existing document configuration
-
-Assignment Options
-~~~~~~~~~~~~~~~~~~~
-
-.. code-block:: python
-
-   # Basic assignment (will raise error if document already has aspects/concepts)
-   document.assign_pipeline(my_pipeline)
-   
-   # Overwrite existing configuration
-   document.assign_pipeline(my_pipeline, overwrite_existing=True)
+     - *Optional*. Concepts to identify within or infer from documents. These are document-level concepts that apply to the entire document content. See supported concept types in :doc:`../concepts/supported_concepts`.
+   * - ``custom_data``
+     - ``dict``
+     - ``{}``
+     - *Optional*. Dictionary for storing any additional data that you want to associate with the pipeline. This data must be JSON-serializable. It is not used for extraction.
 
 
 🚀 Advanced Usage
@@ -143,16 +94,10 @@ Assignment Options
 Multi-Document Processing
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Pipelines excel at processing multiple documents of the same type. Here's a comprehensive example:
+Here's a comprehensive example of processing several documents with one pipeline:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/advanced/advanced_multiple_docs_pipeline.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/advanced/advanced_multiple_docs_pipeline.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 Pipeline Serialization
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -228,19 +173,11 @@ Research Paper Analysis Pipeline
    )
 
 
-⚡ Pipeline Reuse Benefits
------------------------------
-
-* **Consistency**: Ensures all documents are processed with identical extraction criteria
-* **Efficiency**: Eliminates the need to recreate aspects and concepts for each document
-* **Maintainability**: Changes to extraction logic only need to be made in one place
-
-
 📚 Related Documentation
 -------------------------
 
 * :doc:`../aspects/aspects` - Learn about aspect extraction
 * :doc:`../concepts/supported_concepts` - Explore available concept types and how to use them
 * :doc:`../advanced_usage` - See advanced pipeline usage examples
-* :doc:`../llms/llm_extraction_methods` - Understand LLM extraction methods
+* :doc:`../llms/llm_extraction_methods` - Understand the extraction methods
 * :doc:`../serialization` - Learn about pipeline serialization and storage

@@ -1,24 +1,10 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
+.. meta::
+   :description: The concept types of ContextGem, each for one kind of data to extract: text, true/false values, numbers, dates, ratings, labels and JSON objects.
 
 Supported Concepts
 ===================
 
-In ContextGem, Concepts are building blocks for defining the structured data you want to extract from documents. 
+In ContextGem, Concepts are building blocks for defining the structured data you want to extract from documents.
 Each concept type is designed for different kinds of information, allowing you to build complex extraction schemas.
 
 Available Concept Types
@@ -35,3 +21,6 @@ ContextGem provides several types of concepts, each tailored for specific extrac
 - 🏷️ :doc:`LabelConcept <label_concept>`: For classification using predefined labels (multi-class or multi-label)
 
 This section provides detailed documentation for each concept type, including usage examples and best practices.
+
+.. note::
+   Every concept type can be extracted with an LLM. :doc:`BooleanConcept <boolean_concept>`, :doc:`LabelConcept <label_concept>` and :doc:`RatingConcept <rating_concept>` can also be extracted with a decision model, which returns the probabilities of the possible values instead of generating text. See :doc:`../decision_models/decision_models`.

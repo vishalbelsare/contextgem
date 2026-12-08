@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module defining base classes for attribute processing in the ContextGem framework.
@@ -33,23 +18,24 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Self, cast
 
 from pydantic import Field, StrictBool, StrictInt
-from typing_extensions import Self
 
 from contextgem.internal.base.instances import _InstanceBase
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.decorators import (
     _post_init_method,
 )
-from contextgem.internal.typings.aliases import (
+from contextgem.internal.typings.types import (
     AssignedInstancesAttrName,
     JustificationDepth,
 )
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from contextgem.internal.base.aspects import _Aspect
     from contextgem.internal.base.concepts import _Concept
     from contextgem.internal.items import _ExtractedItem
@@ -62,15 +48,15 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
 
     @property
     @abstractmethod
-    def llm_roles(self) -> set[str]:
+    def model_roles(self) -> set[str | None]:
         """
         Abstract property, to be implemented by subclasses.
 
-        Returns a set of LLM roles associated with the object's assigned instances.
+        Returns a set of model roles associated with the object's assigned instances.
+        None in the set stands for the instances without a model role.
 
         :return: set
         """
-        pass
 
     def _add_instances(
         self,
@@ -92,16 +78,15 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         current_instances = getattr(self, attr_name)
         new_instances = [deepcopy(i) for i in instances]
         combined_instances = current_instances + new_instances
-        # Use a temporary instance to test if the combined list would be valid
-        # without modifying the current instance
-        setattr(self.clone(), attr_name, combined_instances)
-        # If we get here, validation passed, so update the actual instance
+        # A rejected list leaves the instance unchanged (see
+        # `_AssignmentRollbackMixin`), so it is not tried on a copy of the instance
+        # first, which would copy e.g. all the paragraphs of a document
         setattr(self, attr_name, combined_instances)
         return self
 
     def _get_instance_by_name(
         self, attr_name: AssignedInstancesAttrName, instance_name: str
-    ) -> _Aspect | _Concept:  # type: ignore
+    ) -> _Aspect | _Concept:
         """
         Retrieves and returns a specific instance from a collection
         of instances managed by an attribute of the class.
@@ -169,34 +154,37 @@ class _AssignedAspectsProcessor(_AssignedInstancesAttributeProcessor):
     """
 
     if TYPE_CHECKING:
-        aspects: list[_Aspect]
+        aspects: Sequence[_Aspect]
 
     @_post_init_method
-    def _post_init(self, __context: Any):
+    def _post_init(self, context: Any, /):
         """
         Post-initialization method that validates the presence of the aspects attribute.
 
-        :param __context: Pydantic context (unused).
-        :type __context: Any
+        :param context: Pydantic context (unused).
+        :type context: Any
         :raises AttributeError: If the instance does not have an 'aspects' attribute.
         """
         if not hasattr(self, "aspects"):
             raise AttributeError("Instance has no `aspects` attribute.")
 
     @property
-    def llm_roles(self) -> set[str]:
+    def model_roles(self) -> set[str | None]:
         """
-        A set of LLM roles associated with the object's aspects and aspects' concepts.
+        A set of model roles associated with the object's aspects, as well as
+        with the sub-aspects and concepts of such aspects. None in the set
+        stands for the instances without a model role.
 
-        :return: A set containing unique LLM roles gathered from aspects and aspects' concepts.
-        :rtype: set[str]
+        :return: A set containing unique model roles gathered from aspects,
+            their sub-aspects and concepts.
+        :rtype: set[str | None]
         """
-        llm_roles = set()
+        model_roles: set[str | None] = set()
         for aspect in self.aspects:
-            llm_roles.add(aspect.llm_role)
-            for concept in aspect.concepts:
-                llm_roles.add(concept.llm_role)
-        return llm_roles
+            model_roles.add(aspect.model_role)
+            # Roles of the aspect's sub-aspects and concepts
+            model_roles |= aspect.model_roles
+        return model_roles
 
     def add_aspects(
         self,
@@ -298,32 +286,33 @@ class _AssignedConceptsProcessor(_AssignedInstancesAttributeProcessor):
     """
 
     if TYPE_CHECKING:
-        concepts: list[_Concept]
+        concepts: Sequence[_Concept]
 
     @_post_init_method
-    def _post_init(self, __context: Any):
+    def _post_init(self, context: Any, /):
         """
         Post-initialization method that validates the presence of the concepts attribute.
 
-        :param __context: Pydantic context (unused).
-        :type __context: Any
+        :param context: Pydantic context (unused).
+        :type context: Any
         :raises AttributeError: If the instance does not have a 'concepts' attribute.
         """
         if not hasattr(self, "concepts"):
             raise AttributeError("Instance has no `concepts` attribute.")
 
     @property
-    def llm_roles(self) -> set[str]:
+    def model_roles(self) -> set[str | None]:
         """
-        A set of LLM roles associated with the object's concepts.
+        A set of model roles associated with the object's concepts. None in the set
+        stands for the concepts without a model role.
 
-        :return: A set containing unique LLM roles gathered from concepts.
-        :rtype: set[str]
+        :return: A set containing unique model roles gathered from concepts.
+        :rtype: set[str | None]
         """
-        llm_roles = set()
+        model_roles: set[str | None] = set()
         for concept in self.concepts:
-            llm_roles.add(concept.llm_role)
-        return llm_roles
+            model_roles.add(concept.model_role)
+        return model_roles
 
     def add_concepts(
         self,
@@ -424,15 +413,16 @@ class _AssignedInstancesProcessor(
     """
 
     @property
-    def llm_roles(self) -> set[str]:
+    def model_roles(self) -> set[str | None]:
         """
-        A set of LLM roles associated with the object's aspects and concepts.
+        A set of model roles associated with the object's aspects and concepts.
+        None in the set stands for the instances without a model role.
 
-        :return: A set containing unique LLM roles gathered from aspects and concepts.
-        :rtype: set[str]
+        :return: A set containing unique model roles gathered from aspects and concepts.
+        :rtype: set[str | None]
         """
-        aspects_roles = _AssignedAspectsProcessor.llm_roles.__get__(self)
-        concepts_roles = _AssignedConceptsProcessor.llm_roles.__get__(self)
+        aspects_roles = _AssignedAspectsProcessor.model_roles.__get__(self)
+        concepts_roles = _AssignedConceptsProcessor.model_roles.__get__(self)
         return aspects_roles | concepts_roles
 
     def remove_all_instances(self) -> Self:
@@ -497,12 +487,12 @@ class _ExtractedItemsAttributeProcessor(_PropertyProcessor):
         _extracted_items: list[_ExtractedItem]
 
     @_post_init_method
-    def _post_init(self, __context: Any):
+    def _post_init(self, context: Any, /):
         """
         Post-initialization method that validates the presence of the _extracted_items attribute.
 
-        :param __context: Pydantic context (unused).
-        :type __context: Any
+        :param context: Pydantic context (unused).
+        :type context: Any
         :raises AttributeError: If the instance does not have an '_extracted_items' attribute.
         """
         if not hasattr(self, "_extracted_items"):
@@ -519,7 +509,6 @@ class _ExtractedItemsAttributeProcessor(_PropertyProcessor):
         :rtype: type[_ExtractedItem]
         :return: The extracted class type for the instance.
         """
-        pass
 
     @property
     def extracted_items(self) -> list[_ExtractedItem]:
@@ -562,12 +551,12 @@ class _RefParasAndSentsAttrituteProcessor(_PropertyProcessor):
         _reference_sentences: list[_Sentence]
 
     @_post_init_method
-    def _post_init(self, __context: Any):
+    def _post_init(self, context: Any, /):
         """
         Post-initialization method that validates the presence of reference attributes.
 
-        :param __context: Pydantic context (unused).
-        :type __context: Any
+        :param context: Pydantic context (unused).
+        :type context: Any
         :raises AttributeError: If the instance does not have
             '_reference_paragraphs' or '_reference_sentences' attributes.
         """
@@ -629,4 +618,29 @@ class _RefParasAndSentsAttrituteProcessor(_PropertyProcessor):
             _Sentence,
             "_reference_sentences",
             "Sentences must be a list of `_Sentence` objects",
+        )
+
+    @property
+    def reference_page_numbers(self) -> list[int]:
+        """
+        Provides the numbers of the pages that the instance's reference paragraphs
+        and sentences are on, e.g. to cite the pages of an extracted item.
+
+        The pages come from the ``page_numbers`` of the paragraphs and sentences,
+        which a document created from a file converted with Docling has (see
+        ``Document.from_docling()``).
+
+        :return: The page numbers in ascending order, each once. Empty if the
+            references have no page numbers.
+        :rtype: list[int]
+        """
+        return sorted(
+            {
+                page_number
+                for reference in (
+                    *self._reference_paragraphs,
+                    *self._reference_sentences,
+                )
+                for page_number in reference.page_numbers
+            }
         )

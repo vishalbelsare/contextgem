@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module for handling document processing pipelines.
@@ -31,7 +16,7 @@ assignable object.
 
 from __future__ import annotations
 
-from contextgem.internal.base.pipelines import _DocumentPipeline, _ExtractionPipeline
+from contextgem.internal.base.pipelines import _ExtractionPipeline
 from contextgem.internal.decorators import _expose_in_registry
 
 
@@ -45,11 +30,26 @@ class ExtractionPipeline(_ExtractionPipeline):
     extraction patterns into reusable units, allowing for standardized document processing.
 
     :ivar aspects: A list of aspects to extract from documents. Aspects represent structural
-                  categories of information. Defaults to an empty list.
+        categories of information. Defaults to an empty list.
     :vartype aspects: list[_Aspect]
     :ivar concepts: A list of concepts to identify within documents. Concepts represent
-                   specific information elements to extract. Defaults to an empty list.
+        specific information elements to extract. Defaults to an empty list.
+        The pipeline holds copies of the aspects and concepts given, and
+        ``Document.assign_pipeline()`` gives the document copies of its own: read
+        the extracted items from the document's aspects and concepts.
     :vartype concepts: list[_Concept]
+    :ivar model_roles: The ``model_role`` values of the pipeline's aspects and concepts,
+        and of the sub-aspects and concepts of its aspects, with None for those without
+        a role. Read-only.
+    :vartype model_roles: set[str | None]
+    :ivar custom_data: A dictionary for data of your own about the pipeline, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the pipeline is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the pipeline, a ULID assigned when the pipeline is
+        created. Read-only. Kept when the pipeline is serialized or cloned, i.e. a restored
+        or cloned pipeline has the ID of the original.
+    :vartype unique_id: str
 
     Note:
         A pipeline is a reusable configuration of extraction steps. You can use the same pipeline
@@ -59,28 +59,7 @@ class ExtractionPipeline(_ExtractionPipeline):
         .. literalinclude:: ../../../dev/usage_examples/docstrings/pipelines/def_pipeline.py
             :language: python
             :caption: Extraction pipeline definition
+
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/pipelines/index.html.md
     """
-
-    pass
-
-
-# TODO: Remove this class in v1.0.0.
-@_expose_in_registry(additional_key=_DocumentPipeline)
-class DocumentPipeline(_DocumentPipeline):
-    """
-    Deprecated wrapper for ExtractionPipeline.
-
-    .. deprecated:: 0.14.1
-        DocumentPipeline is deprecated and will be removed in v1.0.0.
-        Use ExtractionPipeline instead.
-
-    This class was renamed to ExtractionPipeline to better reflect its purpose and scope:
-
-    * **Clearer semantics**: "ExtractionPipeline" explicitly describes what the pipeline does
-    * **Consistency**: Aligns with the framework's naming conventions for extraction-focused components
-
-    **Migration**: Simply replace ``DocumentPipeline`` with ``ExtractionPipeline`` in your imports.
-    All functionality remains identical.
-    """
-
-    pass

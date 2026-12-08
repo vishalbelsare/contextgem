@@ -1,193 +1,119 @@
-![ContextGem](https://contextgem.dev/_static/contextgem_readme_header.png "ContextGem - Effortless LLM extraction from documents")
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <a href="https://contextgem.shcherbak.ai"><img src="docs/source/_static/contextgem_wordmark.svg" alt="ContextGem" width="576"></a>
+</p>
 
-# ContextGem: Effortless LLM extraction from documents
+<h1 align="center">Extract structured data and insights from documents<br>using LLMs and decision models</h1>
 
-|          |        |
-|----------|--------|
-| **Package** | [![PyPI](https://img.shields.io/pypi/v/contextgem?logo=pypi&label=PyPi&logoColor=gold)](https://pypi.org/project/contextgem/) [![PyPI Downloads](https://static.pepy.tech/badge/contextgem/month)](https://pepy.tech/projects/contextgem) [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue?logo=python&logoColor=gold)](https://www.python.org/downloads/) [![License](https://img.shields.io/badge/License-Apache_2.0-bright.svg)](https://opensource.org/licenses/Apache-2.0) |
-| **Quality** | [![tests](https://github.com/shcherbak-ai/contextgem/actions/workflows/ci-tests.yml/badge.svg?branch=main)](https://github.com/shcherbak-ai/contextgem/actions/workflows/ci-tests.yml) [![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/SergiiShcherbak/daaee00e1dfff7a29ca10a922ec3becd/raw/coverage.json)](https://github.com/shcherbak-ai/contextgem/actions) [![CodeQL](https://github.com/shcherbak-ai/contextgem/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/shcherbak-ai/contextgem/actions/workflows/codeql.yml) [![bandit security](https://github.com/shcherbak-ai/contextgem/actions/workflows/bandit-security.yml/badge.svg?branch=main)](https://github.com/shcherbak-ai/contextgem/actions/workflows/bandit-security.yml) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/10489/badge?1)](https://www.bestpractices.dev/projects/10489) |
-| **Tools** | [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv) [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff) [![Pydantic v2](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/pydantic/pydantic/main/docs/badge/v2.json)](https://pydantic.dev) [![pyright](https://img.shields.io/badge/pyright-checked-blue)](https://github.com/microsoft/pyright) [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-blue?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit) [![deptry](https://img.shields.io/badge/deptry-checked-blue)](https://github.com/fpgmaas/deptry) [![Hatch project](https://img.shields.io/badge/%F0%9F%A5%9A-Hatch-4051b5.svg)](https://github.com/pypa/hatch) |
-| **Docs** | [![docs](https://github.com/shcherbak-ai/contextgem/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/shcherbak-ai/contextgem/actions/workflows/docs.yml) [![documentation](https://img.shields.io/badge/docs-latest-blue.svg)](https://shcherbak-ai.github.io/contextgem/) ![Docstring Coverage](https://contextgem.dev/_static/interrogate-badge.svg) [![DeepWiki](https://img.shields.io/static/v1?label=DeepWiki&message=Chat%20with%20Code&labelColor=%23283593&color=%237E57C2&style=flat-square)](https://deepwiki.com/shcherbak-ai/contextgem) |
-| **Community** | [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.md) [![GitHub issues closed](https://img.shields.io/github/issues-closed/shcherbak-ai/contextgem)](https://github.com/shcherbak-ai/contextgem/issues?q=is%3Aissue+is%3Aclosed) [![GitHub latest commit](https://img.shields.io/github/last-commit/shcherbak-ai/contextgem?label=latest%20commit)](https://github.com/shcherbak-ai/contextgem/commits/main) |
+<p align="center">
+  Describe, don't prompt.
+</p>
 
-<div align="center">
-<img src="https://contextgem.dev/_static/tab_solid.png" alt="ContextGem: 2nd Product of the week" width="250">
-</div>
-<br/><br/>
+<p align="center">
+  <a href="https://pypi.org/project/contextgem/"><img src="https://img.shields.io/pypi/v/contextgem?style=flat-square&labelColor=18181b&color=0e74bc" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/contextgem/"><img src="https://img.shields.io/pypi/pyversions/contextgem?style=flat-square&labelColor=18181b&color=0e74bc" alt="Python versions"></a>
+  <a href="https://pepy.tech/projects/contextgem"><img src="https://img.shields.io/pepy/dt/contextgem?style=flat-square&labelColor=18181b&color=0e74bc&label=downloads" alt="Total downloads"></a><br>
+  <a href="https://github.com/shcherbak-ai/contextgem/actions/workflows/ci-tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/shcherbak-ai/contextgem/ci-tests.yml?branch=main&style=flat-square&labelColor=18181b&label=CI" alt="CI"></a>
+  <a href="https://github.com/shcherbak-ai/contextgem/actions/workflows/ci-tests.yml"><img src="https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/SergiiShcherbak/daaee00e1dfff7a29ca10a922ec3becd/raw/coverage.json&style=flat-square&labelColor=18181b&color=0e74bc" alt="Coverage"></a>
+  <a href="https://www.bestpractices.dev/projects/10489"><img src="https://img.shields.io/cii/level/10489?style=flat-square&labelColor=18181b&color=0e74bc&label=OpenSSF%20best%20practices" alt="OpenSSF Best Practices"></a>
+</p>
 
-ContextGem is a free, open-source LLM framework that makes it radically easier to extract structured data and insights from documents — with minimal code.
+<p align="center">
+  <a href="https://www.producthunt.com/products/contextgem?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-contextgem-1-0"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1294110&theme=dark&t=1793125242160" alt="ContextGem 1.0 on Product Hunt" width="185" height="40"></a>
+</p>
 
----
+<p align="center">
+  <a href="https://contextgem.shcherbak.ai/quickstart/"><strong>Quickstart</strong></a> ·
+  <a href="https://contextgem.shcherbak.ai/how_it_works/"><strong>How it works</strong></a> ·
+  <a href="https://contextgem.shcherbak.ai/agentic_workflows/"><strong>Agentic&nbsp;workflows</strong></a> ·
+  <a href="CHANGELOG.md"><strong>Changelog</strong></a> ·
+  <a href="SECURITY.md"><strong>Security</strong></a> ·
+  <a href="https://contextgem.shcherbak.ai/"><strong>Documentation</strong></a>
+</p>
 
-## 💎 Why ContextGem?
+<p align="center">
+  <img src="docs/source/_static/contextgem_readme_extraction.svg" alt="You write a concept in plain language and make one call. You get every extracted fact with the line of the document it was taken from." width="832"><br>
+  <sup>An illustrative contract. Every extracted fact is traced back to its source.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
-Most popular LLM frameworks for extracting structured data from documents require extensive boilerplate code to extract even basic information. This significantly increases development time and complexity.
+> [!NOTE]
+> **New in 1.0: decision models.** Next to LLMs, ContextGem now works with decision models, which answer closed questions (yes/no, one of your labels, a level of a scale) with the probability of each possible answer, fast and at a low cost. A model group sends each aspect and concept to the model that suits it, and any model can fall back on others: see [LLMs and decision models](#llms-and-decision-models).
+>
+> **Upgrading from 0.x?** Some classes and parameters are renamed or removed, some defaults have changed, and Python 3.10 is no longer supported. Follow the [migration guide](https://contextgem.shcherbak.ai/migration_v1/), or point a coding agent at [llms.txt](https://contextgem.shcherbak.ai/llms.txt), the index of the documentation.
 
-ContextGem addresses this challenge by providing a flexible, intuitive framework that extracts structured data and insights from documents with minimal effort. The complex, most time-consuming parts are handled with **powerful abstractions**, eliminating boilerplate code and reducing development overhead.
+ContextGem is a free, open-source framework that does the work around the models for you: the prompts, the data models, the source references and the justifications, with minimal code.
 
-📖 Read more on the project [motivation](https://contextgem.dev/motivation.html) in the documentation.
+<!-- markdownlint-disable MD033 -->
+<p align="center"><img src="assets/contextgem-separator.svg" alt="" width="456" height="26"></p>
+<!-- markdownlint-enable MD033 -->
 
+## Why ContextGem
 
-## ⭐ Key features
+Reliable extraction from documents usually means writing prompts, designing validation models, mapping outputs back to the source, orchestrating multi-step pipelines and tracking usage across models. ContextGem has all of this built in, in one declarative pipeline that you can reuse and serialize.
 
+<!-- markdownlint-disable MD033 -->
 <table>
-    <thead>
-        <tr style="text-align: left; opacity: 0.8;">
-            <th style="width: 75%">Built-in abstractions</th>
-            <th style="width: 10%"><strong>ContextGem</strong></th>
-            <th style="width: 15%">Other LLM frameworks*</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td>
-                Automated dynamic prompts
-            </td>
-            <td>🟢</td>
-            <td>◯</td>
-        </tr>
-        <tr>
-            <td>
-                Automated data modelling and validators
-            </td>
-            <td>🟢</td>
-            <td>◯</td>
-        </tr>
-        <tr>
-            <td>
-                Precise granular reference mapping (paragraphs & sentences)
-            </td>
-            <td>🟢</td>
-            <td>◯</td>
-        </tr>
-        <tr>
-            <td>
-                Justifications (reasoning backing the extraction)
-            </td>
-            <td>🟢</td>
-            <td>◯</td>
-        </tr>
-        <tr>
-            <td>
-                Neural segmentation (using wtpsplit's SaT models)
-            </td>
-            <td>🟢</td>
-            <td>◯</td>
-        </tr>
-        <tr>
-            <td>
-                Multilingual support (I/O without prompting)
-            </td>
-            <td>🟢</td>
-            <td>◯</td>
-        </tr>
-        <tr>
-            <td>
-                Single, unified extraction pipeline (declarative, reusable, fully serializable)
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Grouped LLMs with role-specific tasks
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Nested context extraction
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Unified, fully serializable results storage model (document)
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Extraction task calibration with examples
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Built-in concurrent I/O processing
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Automated usage & costs tracking
-            </td>
-            <td>🟢</td>
-            <td>🟡</td>
-        </tr>
-        <tr>
-            <td>
-                Fallback and retry logic
-            </td>
-            <td>🟢</td>
-            <td>🟢</td>
-        </tr>
-        <tr>
-            <td>
-                Multiple LLM providers
-            </td>
-            <td>🟢</td>
-            <td>🟢</td>
-        </tr>
-    </tbody>
+<tr>
+<td width="33%" valign="top"><div align="center"><img src="assets/icons/prompts.svg" alt="" width="32" height="32"><br><strong>No prompts to write</strong></div><br>Prompts are generated from your descriptions of what to extract.</td>
+<td width="33%" valign="top"><div align="center"><img src="assets/icons/typed-output.svg" alt="" width="32" height="32"><br><strong>Typed, validated output</strong></div><br>Text, numbers, dates, booleans, labels, ratings and JSON objects.</td>
+<td width="34%" valign="top"><div align="center"><img src="assets/icons/source.svg" alt="" width="32" height="32"><br><strong>Every fact traced to its source</strong></div><br>Items map back to their paragraphs or sentences, with the reasoning on request.</td>
+</tr>
+<tr>
+<td valign="top"><div align="center"><img src="assets/icons/nested-context.svg" alt="" width="32" height="32"><br><strong>Nested context</strong></div><br>Aspects, sub-aspects and concepts focus the model on the text that matters.</td>
+<td valign="top"><div align="center"><img src="assets/icons/routing.svg" alt="" width="32" height="32"><br><strong>The right model for each question</strong></div><br>An LLM where it takes reasoning, a decision model where a fast, low-cost answer is enough.</td>
+<td valign="top"><div align="center"><img src="assets/icons/decision-model.svg" alt="" width="32" height="32"><br><strong>Answers with probabilities</strong></div><br>A decision model gives the probability of each possible answer, and you set the threshold.</td>
+</tr>
 </table>
+<!-- markdownlint-enable MD033 -->
 
-🟢 - fully supported - no additional setup required<br>
-🟡 - partially supported - requires additional setup<br>
-◯ - not supported - requires custom logic
+Read more on the [motivation](https://contextgem.shcherbak.ai/motivation/) behind ContextGem.
 
-\* See [descriptions](https://contextgem.dev/motivation.html#the-contextgem-solution) of ContextGem abstractions and [comparisons](https://contextgem.dev/vs_other_frameworks.html) of specific implementation examples using ContextGem and other popular open-source LLM frameworks.
+## LLMs and decision models
 
-## 💡 What you can build
+ContextGem works with two kinds of models. You describe what to extract in the same way for both, and each aspect and concept goes to the model that suits it.
 
-With **minimal code**, you can:
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <img src="docs/source/_static/contextgem_readme_models.svg" alt="A model group with an LLM and a decision model. The open question, the notice period, goes to the LLM, which writes the answer: 30 days. Two closed questions go to the decision model, which gives the probability of each possible answer: termination for convenience is True with 0.98, above the decision threshold, and the notice form is Written with 1.00, the most probable of its labels." width="832"><br>
+  <sup>An illustrative service agreement: the open question goes to the LLM, the closed ones to the decision model.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
-- **Extract structured data** from documents (text, images)
-- **Identify and analyze key aspects** (topics, themes, categories) within documents ([learn more](https://contextgem.dev/aspects/aspects.html))
-- **Extract specific concepts** (entities, facts, conclusions, assessments) from documents ([learn more](https://contextgem.dev/concepts/supported_concepts.html))
-- **Build complex extraction workflows** through a simple, intuitive API
-- **Create multi-level extraction pipelines** (aspects containing concepts, hierarchical aspects)
+<!-- markdownlint-disable MD033 -->
+| | <img src="assets/icons/llm.svg" alt="" width="32" height="32"><br>LLM | <img src="assets/icons/decision-model.svg" alt="" width="32" height="32"><br>Decision model |
+|---|---|---|
+| **How it answers** | Writes the answer, which ContextGem validates into typed items | Gives the probability of each possible answer, and writes no text |
+| **What it extracts** | Aspects and every type of concept, from text and images | Aspects, and Boolean, label and rating concepts, from text |
+| **With each item** | References to paragraphs or sentences, and a justification on request | The probabilities of all the possible answers, and a decision threshold that you set for the model, or for each aspect and concept |
+| **Use it for** | Open values, and answers that take reasoning | Closed questions in volume, where a fast, low-cost answer is enough |
+| **Models** | Any cloud or local LLM through [LiteLLM](https://github.com/BerriAI/litellm): OpenAI, Anthropic, Google, Azure OpenAI, xAI, Ollama, LM Studio and more | TypeSafe Jev, OpenAI Decisions API, Microsoft Foundry and more, cloud or local |
+| **Read more** | [Supported LLMs](https://contextgem.shcherbak.ai/llms/supported_llms/), [configuration](https://contextgem.shcherbak.ai/llms/llm_config/), [extraction methods](https://contextgem.shcherbak.ai/llms/llm_extraction_methods/) | [Decision models](https://contextgem.shcherbak.ai/decision_models/decision_models/) |
+<!-- markdownlint-enable MD033 -->
 
-<br/>
+> **Choosing a model.** ContextGem is tested with hosted LLMs such as `gpt-6-luna` (OpenAI) and `claude-haiku-5-5` (Anthropic), and with decision models such as Jev (TypeSafe). A smaller LLM, such as many that run locally, may not follow the detailed extraction instructions: check it on a sample of your documents, and see the [troubleshooting guide](https://contextgem.shcherbak.ai/optimizations/optimization_small_llm_troubleshooting/) if it falls short. Before you give questions to a decision model, compare it with an LLM on a sample of your documents: see [when to use a decision model](https://contextgem.shcherbak.ai/decision_models/decision_models/#when-to-use-a-decision-model).
 
-![ContextGem extraction example](https://contextgem.dev/_static/readme_code_snippet.png "ContextGem extraction example")
+<!-- markdownlint-disable MD033 -->
+<p align="center"><img src="assets/contextgem-separator.svg" alt="" width="456" height="26"></p>
+<!-- markdownlint-enable MD033 -->
 
-
-## 📦 Installation
+## Quick start
 
 ```bash
-pip install -U contextgem
+uv add contextgem             # or: pip install -U contextgem
+uv add "contextgem[docling]"  # with Docling, to convert PDF, DOCX and other files
 ```
 
+### Extract with an LLM
 
-## 🚀 Quick start
-
-The following example demonstrates how to use ContextGem to extract **anomalies** from a legal document - a complex concept that requires contextual understanding. Unlike traditional RAG approaches that might miss subtle inconsistencies, ContextGem analyzes the entire document context to identify content that doesn't belong, complete with source references and justifications.
+An LLM extracts aspects and values of any type. Below, it extracts two things from a contract: an aspect, the **payment terms**, which comes back as the paragraphs on payments, and a concept, the **anomalies**, which span the whole document and which retrieval-based approaches can miss. Each anomaly comes with a justification and the sentence it was found in.
 
 ```python
-# Quick Start Example - Extracting anomalies from a document, with source references and justifications
-
 import os
 
-from contextgem import Document, DocumentLLM, StringConcept
+from contextgem import Aspect, Document, DocumentLLM, StringConcept
 
 
-# Sample document text (shortened for brevity)
 doc = Document(
     raw_text=(
         "Consultancy Agreement\n"
@@ -201,318 +127,386 @@ doc = Document(
     ),
 )
 
-# Attach a document-level concept
-doc.concepts = [
-    StringConcept(
-        name="Anomalies",  # in longer contexts, this concept is hard to capture with RAG
-        description="Anomalies in the document",
-        add_references=True,
-        reference_depth="sentences",
-        add_justifications=True,
-        justification_depth="brief",
-        # see the docs for more configuration options
-    )
-    # add more concepts to the document, if needed
-    # see the docs for available concepts: StringConcept, JsonObjectConcept, etc.
-]
-# Or use `doc.add_concepts([...])`
+doc.add_aspects(
+    [
+        Aspect(
+            name="Payment terms",
+            description="Clauses on payments, fees and invoices",
+        )
+    ]
+)
+doc.add_concepts(
+    [
+        StringConcept(
+            name="Anomalies",
+            description="Anomalies in the document",
+            add_references=True,
+            reference_depth="sentences",
+            add_justifications=True,
+            justification_depth="brief",
+        )
+    ]
+)
 
-# Define an LLM for extracting information from the document
 llm = DocumentLLM(
-    model="openai/gpt-4o-mini",  # or another provider/LLM
-    api_key=os.environ.get(
-        "CONTEXTGEM_OPENAI_API_KEY"
-    ),  # your API key for the LLM provider
-    # see the docs for more configuration options
+    model="openai/gpt-6-luna",  # or another LLM, cloud or local
+    api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
 )
+doc = llm.extract_all(doc)
 
-# Extract information from the document
-doc = llm.extract_all(doc)  # or use async version `await llm.extract_all_async(doc)`
+payment_terms = doc.get_aspect_by_name("Payment terms").extracted_items
+# 1 item, the paragraph: "The Customer shall pay the Supplier within 30 calendar
+#     days of receiving an invoice..."
 
-# Access extracted information in the document object
-anomalies_concept = doc.concepts[0]
-# or `doc.get_concept_by_name("Anomalies")`
-for item in anomalies_concept.extracted_items:
-    print("Anomaly:")
-    print(f"  {item.value}")
-    print("Justification:")
-    print(f"  {item.justification}")
-    print("Reference paragraphs:")
-    for p in item.reference_paragraphs:
-        print(f"  - {p.raw_text}")
-    print("Reference sentences:")
-    for s in item.reference_sentences:
-        print(f"  - {s.raw_text}")
-    print()
+anomalies = doc.get_concept_by_name("Anomalies").extracted_items
+# 2 items. The first one:
+# .value: "The statement that a purple elephant danced on the moon while eating
+#     ice cream is anomalous and unrelated to the consultancy agreement."
+# .justification: "It is an implausible, fantastical statement in an otherwise
+#     contractual document."
+# .reference_sentences: the sentence of the purple elephant
 
 ```
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/readme/quickstart_concept.ipynb)
 
----
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <img src="docs/source/_static/contextgem_readme_aspects_concepts.svg" alt="What the example above extracts from its contract. The aspect Payment terms gives back the paragraph on payments as it is written in the document. The concept Anomalies gives two new values, each with a justification and the sentence it was found in: the purple elephant that danced on the moon, and the time-traveling dinosaurs that will review the deliverables." width="832"><br>
+  <sup>What the example above extracts: an aspect gives back the document's own text, a concept gives new values with their sources.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
+### Extract with a decision model
 
-## 🧠 How it works
-
-### 📝 Step 1: Define extraction context
-
-<table>
-<thead>
-<tr>
-<th width="100%" align="left">📄 <strong>Document</strong></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Create a Document that contains text and/or visual content representing your document (contract, invoice, report, CV, etc.), from which an LLM extracts information (aspects and/or concepts). <a href="https://contextgem.dev/documents/document_config.html">Learn more</a></td>
-</tr>
-</tbody>
-</table>
+A decision model answers closed questions (yes/no, one of your labels, a level of a scale) with the probability of each possible answer. Below, it extracts an aspect from a contract, the **termination** clauses, by deciding for each paragraph whether it is one, and answers two questions about the contract, concepts, in one request.
 
 ```python
-document = Document(raw_text="Non-Disclosure Agreement...")
+import os
+
+from contextgem import (
+    Aspect,
+    BooleanConcept,
+    Document,
+    DocumentDecisionModel,
+    LabelConcept,
+)
+
+
+doc = Document(
+    raw_text=(
+        "Service Agreement\n"
+        "Either party may terminate this Agreement for any reason by giving 30 days' "
+        "written notice to the other party.\n"
+        "This Agreement is governed by the laws of the State of New York.\n"
+    ),
+)
+
+doc.add_aspects(
+    [
+        Aspect(
+            name="Termination",
+            description="Clauses on termination of the agreement",
+        )
+    ]
+)
+doc.add_concepts(
+    [
+        BooleanConcept(
+            name="Termination for convenience",
+            description="Either party may terminate the agreement without cause",
+        ),
+        LabelConcept(
+            name="Notice form",
+            description="Required form of the termination notice",
+            labels=["Written", "Email", "Any form", "Not specified"],
+            classification_type="multi_class",
+        ),
+    ]
+)
+
+decision_model = DocumentDecisionModel(
+    model="typesafe/jev-latest",  # or another decision model, cloud or local
+    api_key=os.environ.get("CONTEXTGEM_TYPESAFE_API_KEY"),
+)
+# The aspect: a yes/no question for each paragraph. The concepts: both in one request.
+doc = decision_model.extract_all(doc)
+
+termination_clauses = doc.get_aspect_by_name("Termination").extracted_items
+# 1 item, the paragraph: "Either party may terminate this Agreement for any reason..."
+# .probabilities: {True: 0.99, False: 0.01} (rounded); the other two paragraphs
+#     had 0.26 and 0.03, below the decision threshold of 0.5
+
+convenience = doc.get_concept_by_name("Termination for convenience").extracted_items[0]
+# .value: True
+# .probabilities: {True: 0.98, False: 0.02} (rounded)
+
+notice_form = doc.get_concept_by_name("Notice form").extracted_items[0]
+# .value: ["Written"]
+# .probabilities: {"Written": 1.0, "Email": 0.0, "Any form": 0.0, "Not specified": 0.0}
+
 ```
 
-### 🎯 Step 2: Define what to extract
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <img src="docs/source/_static/contextgem_readme_decision_model.svg" alt="What the example above extracts from its contract. For the aspect Termination, the decision model gives each paragraph the probability of a yes: 0.26 for the title, 0.99 for the paragraph on termination for any reason with 30 days' written notice, and 0.03 for the paragraph on governing law. Only the second is above the decision threshold of 0.5, and it comes back as the aspect's paragraph. The two concepts are answered from the whole document in one request: Termination for convenience is True with a probability of 0.98, and Notice form is Written with a probability of 1.00, and 0.00 for each of its other labels." width="832"><br>
+  <sup>What the example above extracts: a yes or no for each paragraph, and an answer for each concept, each with its probability.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
-<table>
-<thead>
+### Start from a file with Docling
+
+Your documents are files. [Docling](https://github.com/docling-project/docling) converts them, and [`Document.from_docling()`](https://contextgem.shcherbak.ai/documents/docling/) makes a document of the result, in which each paragraph keeps its place in the structure of the file, e.g. the column headers of its table row, and the pages it is on. ContextGem supports files in these formats:
+
+<!-- markdownlint-disable MD033 -->
+<table align="center">
 <tr>
-<th width="50%" align="left">🔍 <strong>Aspects</strong></th>
-<th width="50%" align="left">💡 <strong>Concepts</strong></th>
+<td align="center" valign="top"><img src="assets/icons/format-pdf.svg" alt="" width="32" height="32"><br><sub>PDF</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-docx.svg" alt="" width="32" height="32"><br><sub>DOCX, DOC, RTF,<br>ODT, Pages</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-pptx.svg" alt="" width="32" height="32"><br><sub>PPTX, PPT,<br>ODP, Keynote</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-xlsx.svg" alt="" width="32" height="32"><br><sub>XLSX, XLS,<br>ODS, Numbers</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-csv.svg" alt="" width="32" height="32"><br><sub>CSV</sub></td>
 </tr>
-</thead>
-<tbody>
 <tr>
-<td>Define Aspects to extract text segments from the document (sections, topics, themes). You can organize content hierarchically and combine with concepts for comprehensive analysis. <a href="https://contextgem.dev/aspects/aspects.html">Learn more</a></td>
-<td>Define Concepts to extract specific data points with intelligent inference: entities, insights, structured objects, classifications, numerical calculations, dates, ratings, and assessments. <a href="https://contextgem.dev/concepts/supported_concepts.html">Learn more</a></td>
+<td align="center" valign="top"><img src="assets/icons/format-epub.svg" alt="" width="32" height="32"><br><sub>EPUB</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-email.svg" alt="" width="32" height="32"><br><sub>Email</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-calendar.svg" alt="" width="32" height="32"><br><sub>iCalendar</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-box-notes.svg" alt="" width="32" height="32"><br><sub>Box Notes</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-image.svg" alt="" width="32" height="32"><br><sub>Images</sub></td>
 </tr>
-</tbody>
+<tr>
+<td align="center" valign="top"><img src="assets/icons/format-audio.svg" alt="" width="32" height="32"><br><sub>Audio</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-video.svg" alt="" width="32" height="32"><br><sub>Video</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-webvtt.svg" alt="" width="32" height="32"><br><sub>WebVTT</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-html.svg" alt="" width="32" height="32"><br><sub>HTML, MHTML</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-markdown.svg" alt="" width="32" height="32"><br><sub>Markdown</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="assets/icons/format-asciidoc.svg" alt="" width="32" height="32"><br><sub>AsciiDoc</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-latex.svg" alt="" width="32" height="32"><br><sub>LaTeX</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-xbrl.svg" alt="" width="32" height="32"><br><sub>XBRL</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-jats.svg" alt="" width="32" height="32"><br><sub>JATS XML</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-uspto.svg" alt="" width="32" height="32"><br><sub>USPTO XML</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="assets/icons/format-doclang.svg" alt="" width="32" height="32"><br><sub>DocLang</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-docling-json.svg" alt="" width="32" height="32"><br><sub>Docling JSON</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-mets-gbs.svg" alt="" width="32" height="32"><br><sub>METS GBS</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-ebcdic.svg" alt="" width="32" height="32"><br><sub>EBCDIC</sub></td>
+<td align="center" valign="top"><img src="assets/icons/format-afp.svg" alt="" width="32" height="32"><br><sub>AFP</sub></td>
+</tr>
 </table>
+<!-- markdownlint-enable MD033 -->
+
+Each format is tested with files of its own. The [supported formats](https://contextgem.shcherbak.ai/documents/docling/#supported-formats) give the extensions, and what some formats need, e.g. LibreOffice for DOC, PPT, XLS and RTF.
+
+Below, an LLM extracts an aspect and a concept from a [two-page service agreement](tests/other_files/docling/service_agreement.pdf), and each item is cited by its page.
 
 ```python
-# Extract document sections
-aspect = Aspect(
-    name="Term and termination",
-    description="Clauses on contract term and termination",
+import os
+
+from docling.document_converter import DocumentConverter
+
+from contextgem import Aspect, Document, DocumentLLM, JsonObjectConcept
+
+
+# Convert the file with Docling, e.g. PDF, DOCX, PPTX, XLSX or HTML
+result = DocumentConverter().convert("service_agreement.pdf")
+# The paragraphs keep their place in the structure of the file and their pages
+doc = Document.from_docling(result.document)
+
+doc.add_aspects(
+    [
+        Aspect(
+            name="Termination",
+            description="Clauses on the term of the agreement and its termination",
+        )
+    ]
 )
-# Extract specific data points
-concept = BooleanConcept(
-    name="NDA check",
-    description="Is the contract an NDA?",
+doc.add_concepts(
+    [
+        JsonObjectConcept(
+            name="Fees",
+            description="The monthly fee of each service",
+            structure={"service": str, "monthly_fee_eur": float, "billing": str},
+            add_references=True,
+        )
+    ]
 )
-# Add these to the document instance for further extraction
-document.add_aspects([aspect])
-document.add_concepts([concept])
-```
 
-<table>
-<thead>
-<tr>
-<th width="100%" align="left">🔄 <i>Alternative</i>: Configure  <strong>Extraction Pipeline</strong></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Create a reusable collection of predefined aspects and concepts that enables consistent extraction across multiple documents. <a href="https://contextgem.dev/pipelines/extraction_pipelines.html">Learn more</a></td>
-</tr>
-</tbody>
-</table>
-
-### 🧠 Step 3: Run LLM extraction
-
-<table>
-<thead>
-<tr>
-<th width="50%" align="left">🤖 <strong>LLM</strong></th>
-<th width="50%" align="left">🤖🤖 <i>Alternative</i>: <strong>LLM Group (advanced)</strong></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Configure a cloud or local LLM that will extract aspects and/or concepts from the document. DocumentLLM supports fallback models and role-based task routing for optimal performance. <a href="https://contextgem.dev/llms/llm_extraction_methods.html">Learn more</a></td>
-<td>Configure a group of LLMs with unique roles for complex extraction workflows. You can route different aspects and/or concepts to specialized LLMs (e.g., simple extraction vs. reasoning tasks). <a href="https://contextgem.dev/llms/llm_config.html#llm-groups">Learn more</a></td>
-</tr>
-</tbody>
-</table>
-
-```python
 llm = DocumentLLM(
-    model="openai/gpt-4.1-mini",  # or another provider/LLM
-    api_key="...",
+    model="openai/gpt-6-luna",  # or another LLM, cloud or local
+    api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
 )
-document = llm.extract_all(document)
-# print(document.aspects[0].extracted_items)
-# print(document.concepts[0].extracted_items)
-```
+doc = llm.extract_all(doc)
 
-📖 Learn more about ContextGem's [core components](https://contextgem.dev/how_it_works.html) and their practical examples in the documentation.
+termination = doc.get_aspect_by_name("Termination")
+# .extracted_items: 3 items, the heading of section 3 and clauses 3.1 and 3.2
+# .reference_page_numbers: [2]
 
-## 📚 Usage Examples
-
-🌟 **Basic usage:**
-- [Aspect Extraction from Document](https://contextgem.dev/quickstart.html#aspect-extraction-from-document)
-- [Extracting Aspect with Sub-Aspects](https://contextgem.dev/quickstart.html#extracting-aspect-with-sub-aspects)
-- [Concept Extraction from Aspect](https://contextgem.dev/quickstart.html#concept-extraction-from-aspect)
-- [Concept Extraction from Document (text)](https://contextgem.dev/quickstart.html#concept-extraction-from-document-text)
-- [Concept Extraction from Document (vision)](https://contextgem.dev/quickstart.html#concept-extraction-from-document-vision)
-- [LLM chat interface](https://contextgem.dev/quickstart.html#lightweight-llm-chat-interface)
-
-🚀 **Advanced usage:**
-- [Extracting Aspects Containing Concepts](https://contextgem.dev/advanced_usage.html#extracting-aspects-with-concepts)
-- [Extracting Aspects and Concepts from a Document](https://contextgem.dev/advanced_usage.html#extracting-aspects-and-concepts-from-a-document)
-- [Using a Multi-LLM Pipeline to Extract Data from Several Documents](https://contextgem.dev/advanced_usage.html#using-a-multi-llm-pipeline-to-extract-data-from-several-documents)
-
-
-## 🔄 Document converters
-
-To create a ContextGem document for LLM analysis, you can either pass raw text directly, or use built-in converters that handle various file formats.
-
-### 📄 DOCX converter
-
- ContextGem provides a built-in converter to easily transform DOCX files into LLM-ready data.
-
-- **Comprehensive extraction of document elements**: paragraphs, headings, lists, tables, comments, footnotes, textboxes, headers/footers, links, embedded images, and inline formatting
-- **Document structure preservation** with rich metadata for improved LLM analysis
-- **Built-in converter** that directly processes Word XML
-
-```python
-# Using ContextGem's DocxConverter
-
-from contextgem import DocxConverter
-
-
-converter = DocxConverter()
-
-# Convert a DOCX file to an LLM-ready ContextGem Document
-# from path
-document = converter.convert("path/to/document.docx")
-# or from file object
-with open("path/to/document.docx", "rb") as docx_file_object:
-    document = converter.convert(docx_file_object)
-
-# Perform data extraction on the resulting Document object
-# document.add_aspects(...)
-# document.add_concepts(...)
-# llm.extract_all(document)
-
-# You can also use DocxConverter instance as a standalone text extractor
-docx_text = converter.convert_to_text_format(
-    "path/to/document.docx",
-    output_format="markdown",  # or "raw"
-)
+fees = doc.get_concept_by_name("Fees").extracted_items
+# 3 items, one for each row of the table of fees. The first one:
+# .value: {"service": "Hosting", "monthly_fee_eur": 1200.0,
+#     "billing": "In advance"}
+# .reference_paragraphs: the table row, with the header of each column:
+#     "Service: Hosting; Monthly fee: 1,200 EUR; Billing: In advance"
+# .reference_page_numbers: [1]
 
 ```
 
-📖 Learn more about [DOCX converter features](https://contextgem.dev/converters/docx.html) in the documentation.
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <img src="docs/source/_static/contextgem_docling.svg" alt="What the example above extracts from its PDF file, converted with Docling. From the table of fees on page 1, the concept Fees gives three JSON objects, one for each row of the table, e.g. the service Hosting with a monthly fee of 1200.0 EUR, each cited on page 1. From section 3 on page 2, the aspect Termination gives back the heading and clauses 3.1 and 3.2, cited on page 2." width="832"><br>
+  <sup>What the example above extracts: each fee from its row of the table, and the termination clauses, each cited by its page.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
+### More examples
 
-## 🎯 Focused document analysis
+<!-- markdownlint-disable MD033 -->
+<table>
+<tr>
+<th align="left" valign="middle" width="29%"><img src="assets/icons/documents.svg" alt="" width="32" height="32" align="absmiddle">&nbsp;&nbsp;&nbsp; Documents</th>
+<td valign="middle"><a href="https://contextgem.shcherbak.ai/quickstart/#concept-extraction-from-document-vision">Images</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/documents/docling/#what-the-document-is-made-of">Files&nbsp;from&nbsp;Docling</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/documents/document_config/#providing-additional-context-for-paragraphs">Paragraph&nbsp;context</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/serialization/#example-usage">Saving&nbsp;and&nbsp;loading</a></td>
+</tr>
+<tr>
+<th align="left" valign="middle" width="29%"><img src="assets/icons/nested-context.svg" alt="" width="32" height="32" align="absmiddle">&nbsp;&nbsp;&nbsp; Aspects and concepts</th>
+<td valign="middle"><a href="https://contextgem.shcherbak.ai/quickstart/#aspect-extraction-from-document">Aspects</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/quickstart/#extracting-aspect-with-sub-aspects">Sub-aspects</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/quickstart/#concept-extraction-from-document-text">Concepts&nbsp;of&nbsp;a&nbsp;document</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/quickstart/#concept-extraction-from-aspect">Concepts&nbsp;of&nbsp;an&nbsp;aspect</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/advanced_usage/#extracting-aspects-containing-concepts">Aspects&nbsp;with&nbsp;concepts</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/concepts/json_object_concept/#defining-structure">JSON&nbsp;objects</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/concepts/label_concept/#multi-class-vs-multi-label-classification">Classification</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/concepts/string_concept/#references-and-justifications-for-extraction">References</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/aspects/aspects/#justifications-for-extraction">Justifications</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/pipelines/extraction_pipelines/#simple-pipeline-creation">Reusable&nbsp;pipelines</a></td>
+</tr>
+<tr>
+<th align="left" valign="middle" width="29%"><img src="assets/icons/llm.svg" alt="" width="32" height="32" align="absmiddle">&nbsp;&nbsp;&nbsp; LLMs</th>
+<td valign="middle"><a href="https://contextgem.shcherbak.ai/llms/supported_llms/#cloud-based-llms">Cloud&nbsp;models</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/llms/supported_llms/#local-llms">Local&nbsp;models</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/llms/llm_extraction_methods/">Extraction&nbsp;methods</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/llms/llm_config/#setting-the-reasoning-effort">Reasoning&nbsp;effort</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/llms/llm_config/#configuring-fallback-llms">Fallbacks</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/llms/llm_config/#accessing-usage-and-cost-statistics">Usage&nbsp;and&nbsp;cost</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/quickstart/#lightweight-llm-chat-interface">Chat</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/quickstart/#chat-with-tools">Chat&nbsp;with&nbsp;tools</a></td>
+</tr>
+<tr>
+<th align="left" valign="middle" width="29%"><img src="assets/icons/decision-model.svg" alt="" width="32" height="32" align="absmiddle">&nbsp;&nbsp;&nbsp; Decision models</th>
+<td valign="middle"><a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#supported-providers-and-models">Cloud&nbsp;models</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#local-decision-models">Local&nbsp;models</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#quick-start">Concepts</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#extracting-aspects">Aspects</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#decision-threshold">Decision&nbsp;threshold</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#fallback-chains">Fallbacks</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#usage-and-cost">Usage&nbsp;and&nbsp;cost</a></td>
+</tr>
+<tr>
+<th align="left" valign="middle" width="29%"><img src="assets/icons/routing.svg" alt="" width="32" height="32" align="absmiddle">&nbsp;&nbsp;&nbsp; Model groups</th>
+<td valign="middle"><a href="https://contextgem.shcherbak.ai/llms/llm_config/#model-groups">LLMs&nbsp;with&nbsp;roles</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/decision_models/decision_models/#using-a-decision-model-in-a-model-group">LLM&nbsp;and&nbsp;decision&nbsp;model</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/advanced_usage/#using-a-multi-llm-pipeline-to-extract-data-from-several-documents">Several&nbsp;documents</a></td>
+</tr>
+<tr>
+<th align="left" valign="middle" width="29%"><img src="assets/icons/agentic-workflows.svg" alt="" width="32" height="32" align="absmiddle">&nbsp;&nbsp;&nbsp; Agentic workflows</th>
+<td valign="middle"><a href="https://contextgem.shcherbak.ai/agentic_workflows/#at-ingestion-metadata-for-every-document">Metadata&nbsp;at&nbsp;ingestion</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/agentic_workflows/#in-a-tool-extraction-on-demand">Extraction&nbsp;in&nbsp;a&nbsp;tool</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/agentic_workflows/#serving-the-tool-over-mcp">A&nbsp;tool&nbsp;over&nbsp;MCP</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/agentic_workflows/#at-a-decision-point-choosing-the-next-step">A&nbsp;decision&nbsp;point</a>&nbsp;· <a href="https://contextgem.shcherbak.ai/agentic_workflows/#choosing-the-tools-of-an-agent">Choosing&nbsp;the&nbsp;tools</a></td>
+</tr>
+</table>
+<!-- markdownlint-enable MD033 -->
 
-ContextGem leverages LLMs' long context windows to deliver superior extraction accuracy from individual documents. Unlike RAG approaches that often [struggle with complex concepts and nuanced insights](https://www.linkedin.com/pulse/raging-contracts-pitfalls-rag-contract-review-shcherbak-ai-ptg3f), ContextGem capitalizes on continuously expanding context capacity, evolving LLM capabilities, and decreasing costs. This focused approach enables direct information extraction from complete documents, eliminating retrieval inconsistencies while optimizing for in-depth single-document analysis. While this delivers higher accuracy for individual documents, ContextGem does not currently support cross-document querying or corpus-wide retrieval - for these use cases, modern RAG systems (e.g., LlamaIndex, Haystack) remain more appropriate.
+<!-- markdownlint-disable MD033 -->
+<p align="center"><img src="assets/contextgem-separator.svg" alt="" width="456" height="26"></p>
+<!-- markdownlint-enable MD033 -->
 
-📖 Read more on [how ContextGem works](https://contextgem.dev/how_it_works.html) in the documentation.
+## How it works
 
-## 🤖 Supported LLMs
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <img src="docs/source/_static/contextgem_readme_structure.svg" alt="A document with two aspects and four concepts, the type of each, and what is extracted: paragraphs for an aspect, and a typed value for a concept." width="832"><br>
+  <sup>An illustrative contract: what you define, and what is extracted.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
-ContextGem supports both cloud-based and local LLMs through [LiteLLM](https://github.com/BerriAI/litellm) integration:
-- **Cloud LLMs**: OpenAI, Anthropic, Google, Azure OpenAI, xAI, and more
-- **Local LLMs**: Run models locally using providers like Ollama, LM Studio, etc.
-- **Model Architectures**: Works with both reasoning/CoT-capable (e.g. o1-mini) and non-reasoning models (e.g. gpt-4o)
-- **Simple API**: Unified interface for all LLMs with easy provider switching
+1. **Wrap your content in a [Document](https://contextgem.shcherbak.ai/documents/document_config/).** Pass text, images or both, or **start from a file** that [Docling](https://github.com/docling-project/docling) converts: [`Document.from_docling()`](https://contextgem.shcherbak.ai/documents/docling/) keeps its structure and the page of each paragraph.
+2. **Say what to extract.** [Aspects](https://contextgem.shcherbak.ai/aspects/aspects/) pull out the parts of the document on a topic, as paragraphs or sentences. [Concepts](https://contextgem.shcherbak.ai/concepts/supported_concepts/) extract typed values from the whole document or from an aspect, with optional references and justifications. Keep a set of both as a reusable [extraction pipeline](https://contextgem.shcherbak.ai/pipelines/extraction_pipelines/).
+3. **Run a model.** One call to an [LLM](https://contextgem.shcherbak.ai/llms/llm_extraction_methods/), a [decision model](https://contextgem.shcherbak.ai/decision_models/decision_models/) or a [model group](https://contextgem.shcherbak.ai/llms/llm_config/#model-groups) of both extracts everything. A group sends each aspect and concept to the model of its role, e.g. the closed questions to a decision model and the rest to an LLM, and each model can have fallbacks.
 
-> **💡 Model Selection Note:** For reliable structured extraction, we recommend using models with performance equivalent to or exceeding `gpt-4o-mini`. Smaller models (such as 8B parameter models) may struggle with ContextGem's detailed extraction instructions. If you encounter issues with smaller models, see our [troubleshooting guide](https://contextgem.dev/optimizations/optimization_small_llm_troubleshooting.html) for potential solutions.
+Read more on [how ContextGem works](https://contextgem.shcherbak.ai/how_it_works/) in the documentation.
 
-📖 Learn more about [supported LLM providers and models](https://contextgem.dev/llms/supported_llms.html), how to [configure LLMs](https://contextgem.dev/llms/llm_config.html), and [LLM extraction methods](https://contextgem.dev/llms/llm_extraction_methods.html) in the documentation.
+## In agentic workflows
 
-## ⚡ Optimizations
+An agent plans and works across documents and steps. ContextGem reads one document in depth and returns typed values with their sources, or the probabilities of the answers to closed questions. The two meet at three points:
 
-ContextGem documentation offers guidance on optimization strategies to maximize performance, minimize costs, and enhance extraction accuracy:
+<!-- markdownlint-disable MD033 -->
+<p align="center">
+  <img src="docs/source/_static/contextgem_agentic_workflows.svg" alt="A map of an agentic workflow with the three places where ContextGem runs. At ingestion, a new document goes to ContextGem, which extracts its metadata into a search index or database, where the agent finds documents by their metadata. In a tool, the agent, which gets a task or a question, calls ContextGem, which returns values with their sources. At a decision point, the workflow asks ContextGem a closed question: a clear answer is acted on, an unclear one is escalated." width="832"><br>
+  <sup>Where ContextGem runs in an agentic workflow.</sup>
+</p>
+<!-- markdownlint-enable MD033 -->
 
-- [Optimizing for Accuracy](https://contextgem.dev/optimizations/optimization_accuracy.html)
-- [Optimizing for Speed](https://contextgem.dev/optimizations/optimization_speed.html)
-- [Optimizing for Cost](https://contextgem.dev/optimizations/optimization_cost.html)
-- [Dealing with Long Documents](https://contextgem.dev/optimizations/optimization_long_docs.html)
-- [Choosing the Right LLM(s)](https://contextgem.dev/optimizations/optimization_choosing_llm.html)
-- [Troubleshooting Issues with Small Models](https://contextgem.dev/optimizations/optimization_small_llm_troubleshooting.html)
+- **At ingestion**: convert each new file with [Docling](https://contextgem.shcherbak.ai/documents/docling/) and extract its metadata once, so that agents find documents by their type, parties or dates.
+- **In a tool**: an agent calls an extraction and gets the values with the sentences they came from, without the document in its context. The tool is a Python function, for ContextGem's own chat, an agent framework or an MCP server.
+- **At a decision point**: a decision model answers a closed question with the probability of each answer, so that the workflow branches on a value that you defined and knows how sure the model is of it. Before the turn of an agent with many tools, it can also pick the groups of tools that the request needs.
 
+See [Agentic workflows](https://contextgem.shcherbak.ai/agentic_workflows/) in the documentation for an example of each.
 
-## 💾 Serializing results
+## Every paragraph is read
 
-ContextGem allows you to save and load Document objects, pipelines, and LLM configurations with built-in serialization methods:
+ContextGem is built for in-depth analysis of individual documents. There is no search step that picks the chunks that look relevant, as in RAG: the model reads every paragraph of the text it extracts from, all at once or in [batches of paragraphs](https://contextgem.shcherbak.ai/optimizations/optimization_long_docs/) of a size you set, so no fact is missed because a search ranked its passage low. This avoids the retrieval inconsistencies that make RAG [struggle with complex concepts and nuanced insights](https://www.linkedin.com/pulse/raging-contracts-pitfalls-rag-contract-review-shcherbak-ai-ptg3f).
 
-- Save processed documents to avoid repeating expensive LLM calls
-- Transfer extraction results between systems
-- Persist pipeline and LLM configurations for later reuse
+The trade-off: ContextGem does not query across documents or search a corpus. For these, RAG frameworks (e.g. LlamaIndex, Haystack) remain more appropriate.
 
-📖 Learn more about [serialization options](https://contextgem.dev/serialization.html) in the documentation.
+## How it is tested
 
+Besides tests that replay recorded responses of real models, [Hypothesis](https://hypothesis.readthedocs.io/) property tests run whole extractions on generated model outputs, including what a model should never return: IDs that are not in the prompt, values of the wrong type or not valid JSON, and responses cut off at the max output tokens. They check that such an output is rejected and retried, or reported with an error or a warning, and that it never yields extracted items. A change that can affect the quality of the extraction is measured on evaluation cases, i.e. complex documents with reference answers, against a recorded baseline of quality and cost. What exact matching cannot compare (narrative values, justifications and text fields) is judged by a decision model, Jev: it answers one yes/no question at a time with a probability, and is checked on answers whose verdict is known before it is used. See [Testing](CONTRIBUTING.md#-testing).
 
-## 📚 Documentation
+## Documentation
 
-📖 **Full documentation:** [contextgem.dev](https://contextgem.dev)
+Full documentation: **[contextgem.shcherbak.ai](https://contextgem.shcherbak.ai)**
 
-📄 **Raw documentation for LLMs:** Available at [`docs/docs-raw-for-llm.txt`](https://github.com/shcherbak-ai/contextgem/blob/main/docs/docs-raw-for-llm.txt) - automatically generated, optimized for LLM ingestion.
+<!-- markdownlint-disable MD033 -->
+<table>
+<tr>
+<th align="center" valign="top"><img src="assets/icons/get-started.svg" alt="" width="32" height="32"><br>Get started</th>
+<th align="center" valign="top"><img src="assets/icons/nested-context.svg" alt="" width="32" height="32"><br>Define what to extract</th>
+<th align="center" valign="top"><img src="assets/icons/models.svg" alt="" width="32" height="32"><br>Run models</th>
+<th align="center" valign="top"><img src="assets/icons/optimize.svg" alt="" width="32" height="32"><br>Optimize</th>
+</tr>
+<tr>
+<td valign="top"><a href="https://contextgem.shcherbak.ai/installation/">Installation</a><br><a href="https://contextgem.shcherbak.ai/quickstart/">Quickstart</a><br><a href="https://contextgem.shcherbak.ai/advanced_usage/">Advanced usage</a><br><a href="https://contextgem.shcherbak.ai/how_it_works/">How it works</a><br><a href="https://contextgem.shcherbak.ai/migration_v1/">Migrating to v1.0</a></td>
+<td valign="top"><a href="https://contextgem.shcherbak.ai/documents/document_config/">Documents</a><br><a href="https://contextgem.shcherbak.ai/documents/docling/">Files converted with Docling</a><br><a href="https://contextgem.shcherbak.ai/aspects/aspects/">Aspects</a><br><a href="https://contextgem.shcherbak.ai/concepts/supported_concepts/">Concepts</a><br><a href="https://contextgem.shcherbak.ai/pipelines/extraction_pipelines/">Extraction pipelines</a><br><a href="https://contextgem.shcherbak.ai/serialization/">Serialization</a></td>
+<td valign="top"><a href="https://contextgem.shcherbak.ai/llms/supported_llms/">Supported LLMs</a><br><a href="https://contextgem.shcherbak.ai/llms/llm_config/">LLM configuration</a><br><a href="https://contextgem.shcherbak.ai/llms/llm_extraction_methods/">Extraction methods</a><br><a href="https://contextgem.shcherbak.ai/decision_models/decision_models/">Decision models</a><br><a href="https://contextgem.shcherbak.ai/llms/chat_with_tools/">Chat with tools</a><br><a href="https://contextgem.shcherbak.ai/agentic_workflows/">Agentic workflows</a></td>
+<td valign="top"><a href="https://contextgem.shcherbak.ai/optimizations/optimization_accuracy/">Accuracy</a><br><a href="https://contextgem.shcherbak.ai/optimizations/optimization_speed/">Speed</a><br><a href="https://contextgem.shcherbak.ai/optimizations/optimization_cost/">Cost</a><br><a href="https://contextgem.shcherbak.ai/optimizations/optimization_long_docs/">Long documents</a><br><a href="https://contextgem.shcherbak.ai/optimizations/optimization_choosing_llm/">Choosing the right LLM(s)</a></td>
+</tr>
+</table>
+<!-- markdownlint-enable MD033 -->
 
-🤖 **AI-powered code exploration:** [DeepWiki](https://deepwiki.com/shcherbak-ai/contextgem) provides visual architecture maps and natural language Q&A for the codebase.
+For LLMs and coding agents, [llms.txt](https://contextgem.shcherbak.ai/llms.txt) indexes the documentation, with a Markdown copy of each page.
 
-📈 **Change history:** See the [CHANGELOG](https://github.com/shcherbak-ai/contextgem/blob/main/CHANGELOG.md) for version history, improvements, and bug fixes.
+For visual architecture maps and natural language Q&A on the codebase, see [DeepWiki](https://deepwiki.com/shcherbak-ai/contextgem).
 
-## 💬 Community
+## Community
 
-🐛 **Found a bug or have a feature request?** [Open an issue](https://github.com/shcherbak-ai/contextgem/issues/new) on GitHub.
+<!-- markdownlint-disable MD033 -->
+<table>
+<tr>
+<td width="50%" valign="top"><strong>Need help or want to discuss?</strong><br>Start a thread in <a href="https://github.com/shcherbak-ai/contextgem/discussions/new/">GitHub Discussions</a>.</td>
+<td width="50%" valign="top"><strong>Found a bug or have a feature request?</strong><br><a href="https://github.com/shcherbak-ai/contextgem/issues/new">Open an issue</a>.</td>
+</tr>
+<tr>
+<td valign="top"><strong>Want to contribute?</strong><br>Contributions are welcome, from a fixed typo to a new feature: see the <a href="CONTRIBUTING.md">Contributor Guidelines</a>.</td>
+<td valign="top"><strong>Security</strong><br>The code is scanned with <a href="https://codeql.github.com/">CodeQL</a> and <a href="https://github.com/PyCQA/bandit">Bandit</a>, and the dependencies are checked against known advisories: see the <a href="SECURITY.md">security policy</a>.</td>
+</tr>
+</table>
+<!-- markdownlint-enable MD033 -->
 
-💭 **Need help or want to discuss?** Start a thread in [GitHub Discussions](https://github.com/shcherbak-ai/contextgem/discussions/new/).
+## Acknowledgements
 
-## 🤝 Contributing
+ContextGem relies on these excellent open-source packages: [aiolimiter](https://github.com/mjpieters/aiolimiter), [colorlog](https://github.com/borntyping/python-colorlog), [docstring-parser](https://github.com/rr-/docstring_parser), [fastjsonschema](https://github.com/horejsek/python-fastjsonschema), [genai-prices](https://github.com/pydantic/genai-prices), [Jinja2](https://github.com/pallets/jinja), [langcodes](https://github.com/georgkrause/langcodes), [litellm](https://github.com/BerriAI/litellm), [pillow](https://github.com/python-pillow/Pillow), [pydantic](https://github.com/pydantic/pydantic), [python-ulid](https://github.com/mdomke/python-ulid), [tenacity](https://github.com/jd/tenacity) and [wtpsplit-lite](https://github.com/superlinear-ai/wtpsplit-lite), and, for converting files, [Docling](https://github.com/docling-project/docling).
 
-We welcome contributions from the community - whether it's fixing a typo or developing a completely new feature! 
+## License
 
-📋 **Get started:** Check out our [Contributor Guidelines](https://github.com/shcherbak-ai/contextgem/blob/main/CONTRIBUTING.md).
+Apache 2.0 License - see the [LICENSE](LICENSE) and [NOTICE](NOTICE) files for details.
 
-## 🔐 Security
+© 2025 [Shcherbak AI AS](https://shcherbak.ai) — Enterprise AI Engineering. We build AI agents to fit your enterprise — each verified, constrained, and governed.
 
-This project is automatically scanned for security vulnerabilities using multiple security tools:
+<!-- markdownlint-disable MD033 -->
+<p align="center"><img src="assets/contextgem-separator.svg" alt="" width="456" height="26"></p>
+<!-- markdownlint-enable MD033 -->
 
-- **[CodeQL](https://codeql.github.com/)** - GitHub's semantic code analysis engine for vulnerability detection
-- **[Bandit](https://github.com/PyCQA/bandit)** - Python security linter for common security issues  
-- **[Snyk](https://snyk.io)** - Dependency vulnerability monitoring (used as needed)
+## More from shcherbak_ai
 
-🛡️ **Security policy:** See [SECURITY](https://github.com/shcherbak-ai/contextgem/blob/main/SECURITY.md) file for details.
+<!-- markdownlint-disable MD033 -->
+<table>
+  <tr>
+    <td width="36%" align="center"><a href="https://github.com/shcherbak-ai/licenseal"><img src="assets/licenseal-wordmark.svg" alt="licenseal" width="252"></a></td>
+    <td>License compatibility checks for dependency trees, fast enough for CI.</td>
+  </tr>
+  <tr>
+    <td width="36%" align="center"><a href="https://github.com/shcherbak-ai/tethered"><img src="assets/tethered-wordmark.svg" alt="tethered" width="252"></a></td>
+    <td>Runtime network egress control for Python.</td>
+  </tr>
+  <tr>
+    <td width="36%" align="center"><a href="https://github.com/shcherbak-ai/omerta"><img src="assets/omerta-wordmark.svg" alt="omerta" width="252"></a></td>
+    <td>Catches .env secrets leaking into git: your own values, not lookalikes.</td>
+  </tr>
+</table>
+<!-- markdownlint-enable MD033 -->
 
-## 💖 Acknowledgements
-
-ContextGem relies on these excellent open-source packages:
-
-- [aiolimiter](https://github.com/mjpieters/aiolimiter): Powerful rate limiting for async operations
-- [genai-prices](https://github.com/pydantic/genai-prices): LLM pricing data and utilities (by Pydantic) to automatically estimate costs
-- [Jinja2](https://github.com/pallets/jinja): Fast, expressive, extensible templating engine used for prompt rendering
-- [litellm](https://github.com/BerriAI/litellm): Unified interface to multiple LLM providers with seamless provider switching
-- [loguru](https://github.com/Delgan/loguru): Simple yet powerful logging that enhances debugging and observability
-- [lxml](https://github.com/lxml/lxml): High-performance XML processing library for parsing DOCX document structure
-- [pillow](https://github.com/python-pillow/Pillow): Image processing library for local model image handling
-- [pydantic](https://github.com/pydantic/pydantic): The gold standard for data validation
-- [python-ulid](https://github.com/mdomke/python-ulid): Efficient ULID generation for unique object identification
-- [typing-extensions](https://github.com/python/typing_extensions): Backports of the latest typing features for enhanced type annotations
-- [wtpsplit-lite](https://github.com/superlinear-ai/wtpsplit-lite): Lightweight version of [wtpsplit](https://github.com/segment-any-text/wtpsplit) for state-of-the-art paragraph/sentence segmentation using wtpsplit's SaT models
-
-
-## 🌱 Support the project
-
-ContextGem is just getting started, and your support means the world to us! 
-
-⭐ **Star the project** if you find ContextGem useful  
-📢 **Share it** with others who might benefit  
-🔧 **Contribute** with feedback, issues, or code improvements
-
-Your engagement is what makes this project grow!
-
-
-## 📄 License & Contact
-
-**License:** Apache 2.0 License - see the [LICENSE](https://github.com/shcherbak-ai/contextgem/blob/main/LICENSE) and [NOTICE](https://github.com/shcherbak-ai/contextgem/blob/main/NOTICE) files for details.
-
-**Copyright:** © 2025 [Shcherbak AI AS](https://shcherbak.ai), an AI engineering company building tools for AI/ML/NLP developers.
-
-**Connect:** [LinkedIn](https://www.linkedin.com/in/sergii-shcherbak-10068866/) or [X](https://x.com/seshch) for questions or collaboration ideas.
-
-Built with ❤️ in Oslo, Norway.
+Questions or collaboration ideas? Reach out on [LinkedIn](https://www.linkedin.com/in/sergii-shcherbak-10068866/) or [X](https://x.com/seshch). Built with ❤️ in Oslo, Norway.

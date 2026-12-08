@@ -1,26 +1,8 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:description: ContextGem: Quickstart
+.. meta::
+   :description: Complete, self-contained examples of extracting aspects and concepts from a document with ContextGem, with an LLM or a decision model, step by step.
 
 Quickstart examples
 ====================
-
-This guide will help you get started with ContextGem by walking through basic extraction examples.
 
 Below are complete, self-contained examples showing how to extract data from a document using ContextGem.
 
@@ -30,10 +12,10 @@ Below are complete, self-contained examples showing how to extract data from a d
 
 ContextGem follows a simple extraction process:
 
-1. Create a :class:`~contextgem.public.documents.Document` instance with your content
+1. Create a :class:`~contextgem.public.documents.Document` instance with your content, or, for a PDF, DOCX or other file converted with Docling, with :meth:`~contextgem.public.documents.Document.from_docling` (see :doc:`documents/docling`)
 2. Define :class:`~contextgem.public.aspects.Aspect` instances for sections of interest
-3. Define concept instances (:class:`~contextgem.public.concepts.StringConcept`, :class:`~contextgem.public.concepts.BooleanConcept`, :class:`~contextgem.public.concepts.NumericalConcept`, :class:`~contextgem.public.concepts.DateConcept`, :class:`~contextgem.public.concepts.JsonObjectConcept`, :class:`~contextgem.public.concepts.RatingConcept`) for specific data points to extract, and attach them to :class:`~contextgem.public.aspects.Aspect` (for aspect context) or :class:`~contextgem.public.documents.Document` (for document context).
-4. Use :class:`~contextgem.public.llms.DocumentLLM` or :class:`~contextgem.public.llms.DocumentLLMGroup` to perform the extraction
+3. Define concept instances (:class:`~contextgem.public.concepts.StringConcept`, :class:`~contextgem.public.concepts.BooleanConcept`, :class:`~contextgem.public.concepts.NumericalConcept`, :class:`~contextgem.public.concepts.DateConcept`, :class:`~contextgem.public.concepts.JsonObjectConcept`, :class:`~contextgem.public.concepts.RatingConcept`, :class:`~contextgem.public.concepts.LabelConcept`) for specific data points to extract, and attach them to :class:`~contextgem.public.aspects.Aspect` (for aspect context) or :class:`~contextgem.public.documents.Document` (for document context).
+4. Use :class:`~contextgem.public.llms.DocumentLLM`, :class:`~contextgem.public.decision_models.DocumentDecisionModel` (for the aspects and concepts that a decision model extracts, see :doc:`decision_models/decision_models`) or :class:`~contextgem.public.models.DocumentModelGroup` to perform the extraction
 5. Access the extracted data in the document object
 
 
@@ -51,12 +33,6 @@ ContextGem follows a simple extraction process:
 .. literalinclude:: ../../dev/usage_examples/docs/quickstart/quickstart_aspect.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/quickstart/quickstart_aspect.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 🌳 Extracting Aspect with Sub-Aspects
 --------------------------------------
@@ -71,19 +47,13 @@ ContextGem follows a simple extraction process:
 .. literalinclude:: ../../dev/usage_examples/docs/quickstart/quickstart_sub_aspect.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/quickstart/quickstart_sub_aspect.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 🔍 Concept Extraction from Aspect
 ----------------------------------
 
 .. tip::
    Concept extraction from aspects helps identify specific data points within already extracted sections or topics. Common use cases include:
-   
+
    * Extracting payment amounts from a contract's payment terms
    * Extracting liability cap from a contract's liability section
    * Isolating timelines from delivery terms
@@ -93,19 +63,13 @@ ContextGem follows a simple extraction process:
 .. literalinclude:: ../../dev/usage_examples/docs/quickstart/quickstart_concept_aspect.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/quickstart/quickstart_concept_aspect.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 📝 Concept Extraction from Document (text)
 -------------------------------------------
 
 .. tip::
    Concept extraction from text documents locates specific information directly from text. Common use cases include:
-   
+
    * Extracting anomalies from entire legal documents
    * Identifying financial figures across multiple report sections
    * Extracting citations and references from academic papers
@@ -115,12 +79,6 @@ ContextGem follows a simple extraction process:
 .. literalinclude:: ../../dev/usage_examples/docs/quickstart/quickstart_concept_document_text.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/quickstart/quickstart_concept_document_text.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 .. _vision-concept-extraction-label:
 
@@ -129,7 +87,7 @@ ContextGem follows a simple extraction process:
 
 .. tip::
    Concept extraction using vision capabilities processes documents with complex layouts or images. Common use cases include:
-   
+
    * Extracting data from scanned contracts or receipts
    * Identifying information from charts and graphs in reports
    * Identifying visual product features from marketing materials
@@ -137,11 +95,42 @@ ContextGem follows a simple extraction process:
 .. literalinclude:: ../../dev/usage_examples/docs/quickstart/quickstart_concept_document_vision.py
    :language: python
 
-.. raw:: html
 
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/quickstart/quickstart_concept_document_vision.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
+⚖️ Aspect and Concept Extraction with a Decision Model
+-------------------------------------------------------
+
+.. tip::
+   A decision model answers closed questions about a text (yes/no, one of your labels, a level of a scale) with the probability of each possible answer, and generates no text. Common use cases include:
+
+   * Finding the paragraphs on a topic, e.g. the termination clauses of a contract
+   * Checking whether a contract has a clause, e.g. termination for convenience
+   * Classifying documents or clauses by type
+   * Rating a document on a scale, e.g. how detailed its payment terms are
+   * Sending the less certain answers to a human review, by their probabilities
+
+.. literalinclude:: ../../dev/usage_examples/readme/quickstart_decision_model.py
+   :language: python
+
+.. seealso::
+   A decision model also extracts the concepts of an aspect, from the paragraphs extracted for it, and works together with LLMs in a model group: see :doc:`decision_models/decision_models`.
+
+
+📄 Extraction from a File Converted with Docling
+-------------------------------------------------
+
+.. tip::
+   `Docling <https://github.com/docling-project/docling>`_ converts files in many formats, e.g. PDF, DOCX, PPTX, XLSX and HTML (see the :ref:`supported formats <docling-formats-label>`), and :meth:`~contextgem.public.documents.Document.from_docling` creates a document from the result, whose paragraphs keep their place in the structure of the file and the pages they are on. Common use cases include:
+
+   * Extracting the values of the tables of a PDF file, e.g. the fees of a contract
+   * Citing the page of each extracted item, e.g. for a reviewer to check it in the file
+   * Extracting from presentations and spreadsheets, with the slide or the sheet of each paragraph
+   * Extracting from legacy Office files, e.g. DOC, which Docling converts with LibreOffice
+
+.. literalinclude:: ../../dev/usage_examples/readme/quickstart_docling.py
+   :language: python
+
+.. seealso::
+   Installing Docling with the ``docling`` extra, what each part of a file becomes, and the pictures of a file: see :doc:`documents/docling`.
 
 
 💬 Lightweight LLM Chat Interface
@@ -150,11 +139,22 @@ ContextGem follows a simple extraction process:
 .. note::
    While ContextGem is primarily designed for advanced structured data extraction, it also provides a lightweight, unified interface for interacting with LLMs via natural language - across both text and vision - with built-in fallback support.
 
+.. tip::
+   To preserve message history across turns, pass a :class:`~contextgem.public.llms.ChatSession` instance via ``chat_session=...`` to ``DocumentLLM.chat(...)`` (or ``.chat_async(...)``). Without a session, each ``chat(...)`` call is treated as a one-off message → response interaction.
+
 .. literalinclude:: ../../dev/usage_examples/readme/llm_chat.py
    :language: python
 
-.. raw:: html
 
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/readme/llm_chat.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
+.. _llm-chat-with-tools-label:
+
+🛠️ Chat with Tools
+~~~~~~~~~~~~~~~~~~~~
+
+Use the ``@register_tool`` decorator to enable LLM tool calling. Schemas are auto-generated from type hints and docstrings.
+
+.. literalinclude:: ../../dev/usage_examples/docs/llm_config/chat_with_tools_simple.py
+   :language: python
+
+.. seealso::
+   For advanced usage including ``TypedDict`` for complex parameters, parameter descriptions and constraints with ``Annotated``, and supported type hints, see :doc:`llms/chat_with_tools`.

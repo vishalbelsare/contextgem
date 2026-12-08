@@ -23,7 +23,7 @@ compliance_concept = BooleanConcept(
     description="Whether the document specifies that data must be encrypted",
     add_justifications=True,  # Enable justifications to understand reasoning
     justification_depth="brief",
-    justification_max_sents=1,  # Allow up to 1 sentences for each justification
+    justification_max_sents=1,  # Allow up to 1 sentence for each justification
     add_references=True,  # Include references to source text
     reference_depth="sentences",  # Reference specific sentences rather than paragraphs
 )
@@ -33,10 +33,8 @@ doc.add_concepts([compliance_concept])
 
 # Configure DocumentLLM with your API parameters
 llm = DocumentLLM(
-    model="azure/gpt-4o-mini",
-    api_key=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_KEY"),
-    api_version=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_VERSION"),
-    api_base=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_BASE"),
+    model="openai/gpt-6-luna",
+    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
 )
 
 # Extract the concept

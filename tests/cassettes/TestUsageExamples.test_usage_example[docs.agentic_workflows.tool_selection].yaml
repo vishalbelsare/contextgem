@@ -1,0 +1,423 @@
+interactions:
+- request:
+    body: '{"model":"jev-latest","state":"Remind billing@acme.example of invoice 1043,
+      with the amount due.","questions":{"C0-L0":{"type":"noul","instructions":"Decide
+      whether the label below applies to the text, based on the concept below.\nConcept
+      name: Tools needed\nConcept description: Kinds of actions needed to carry out
+      the request\nLabel: Search contracts\nAnswer \"yes\" if the label applies to
+      the text. Answer \"no\" if it does not. The other labels of the concept are
+      decided separately: several labels, or none, may apply."},"C0-L1":{"type":"noul","instructions":"Decide
+      whether the label below applies to the text, based on the concept below.\nConcept
+      name: Tools needed\nConcept description: Kinds of actions needed to carry out
+      the request\nLabel: Look up invoices\nAnswer \"yes\" if the label applies to
+      the text. Answer \"no\" if it does not. The other labels of the concept are
+      decided separately: several labels, or none, may apply."},"C0-L2":{"type":"noul","instructions":"Decide
+      whether the label below applies to the text, based on the concept below.\nConcept
+      name: Tools needed\nConcept description: Kinds of actions needed to carry out
+      the request\nLabel: Send emails\nAnswer \"yes\" if the label applies to the
+      text. Answer \"no\" if it does not. The other labels of the concept are decided
+      separately: several labels, or none, may apply."},"C0-L3":{"type":"noul","instructions":"Decide
+      whether the label below applies to the text, based on the concept below.\nConcept
+      name: Tools needed\nConcept description: Kinds of actions needed to carry out
+      the request\nLabel: Schedule meetings\nAnswer \"yes\" if the label applies to
+      the text. Answer \"no\" if it does not. The other labels of the concept are
+      decided separately: several labels, or none, may apply."}}}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '1776'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.typesafe.ai/v1/systemone
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/6pWys1PSc1RslLKSi3TNdQzNNEzUNJRSswrLk8tKlayqlZyNtD1MQAxSioLUoHq
+        8vJLc4AqwJSVgZ6BZa0OWI0hbjWWRlA1RnjUmEHVGOOxy6QWqKi0ODE9FaQoM6+gtCS+JD87NQ/o
+        UjNjMx2l/NISZDELg9paAAAAAP//AwAjUCYg4gAAAA==
+    headers:
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      transfer-encoding:
+      - chunked
+      x-typesafe-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      are an assistant of a finance team."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"Remind
+      billing@acme.example of invoice 1043, with the amount due."}]}],"stream":false,"tools":[{"name":"look_up_invoice","parameters":{"type":"object","properties":{"invoice_number":{"type":"string"}},"required":["invoice_number"]},"strict":null,"type":"function","description":"Looks
+      up an invoice by its number."},{"name":"send_email","parameters":{"type":"object","properties":{"to":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},"required":["to","subject","body"]},"strict":null,"type":"function","description":"Sends
+      an email."}]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '781'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/71Y2ZKjSpJ9v19Rls+lNvalzfpBLAIhCRBIAjG3DQsgWMQqNgHX6t8HKZfKzMpq
+        mx6bnnxIE35icT8e4REn/vrj27cn4PuwadyqLqMa5M3T378VXZZ9v0Me8NOoLrsimK0hyBr4bE6y
+        LCmi2fbX/DkbKjDCev58CmAPs7KaP2bgx6OxX+ZVBlsYuKCdm6A0S6EEjdPYM1pD8CuGPjBY12X9
+        3p2whtcOFv7oVrAAWTvOIPI35IEldxefathULoLRGPR8LwgQwg9DHEEoDwkRBngBETIMHWAMhjAU
+        ixO4T3g+SRNPz0PkIII/g/LLooVD694DmMdtkrJ4hJg0wMtg8DPCpHiN0Q1gC5LsA4dJUXWt29ag
+        aMKyzkE7j3Nv8F//fIGbtu78V+tbtxwMbtm1j75lCn8F27LMXB9kH2fLywBmdzejql1Qi6wrwNMb
+        UD8mf9+89C7Qb1+Zm12Az62fZ757+eDimZFXTor2zf2Hcc5IPVb3LP6En6Ll/Y+rhVvSrFV5ywEv
+        h0JuZeah3qjRTnETkB1VNQQxeyj8TAhMBOkRRDgjxW70sH3b9XSU4xq35tuRw+I4QtZOsVz2fDos
+        FqjeT6ZVQjfUp/2ZVo6M7jPOZudMJOkSfD80zjoI95gtL3g5Jld05p5kax3aUnWltUIGW/mIAZjm
+        1aWGJq1rhw2GD50KMs1bH4hbIhHGEhcSXKyztQYsX9QEveF3YbE8Hecf4lDFEaDcm91btXjeDhaU
+        dxbEGs+PTUvfpqG4hBQ17GRmdTlaUZXnSdnsQoswDI28as6pwic1GqqtnhG7zcJc5NFwUQdXkM0R
+        bqdt5wqrtQps/UwoTp+wR3W04gnZADZNUGqc8MtY9TLWcuv9ljQ4ebGqhcAwFvWuOappE2GcwcdB
+        PJie2Q7+AaNqWJOsLLuEzhQXRYpFK9tota8QiJXVzlboHSY0ytSzULq4NG1kDpY4ZNMyQasAXXd8
+        VhMtpAnmcAiJDdpqx8PSjVSTN0jdNiIz3NRF45PrgQEbjdk5qqlvpy7NW3Oi+NSCF5lctZtJt+nl
+        FAaLbr1brRwx2e9OjUaNIuHJjaphdpcZXnZMSJAH0Uo2zv1ZXfLjTcKEs3IwcVsVNXwfH0Ssx3cU
+        6V1Ol9ZqHG/MhXjH1OcN5/Wryy3eFlHrYm5XHXqt39Koy3LEmdVrKNxydLum7ZPbCAcpOdx8d9OR
+        Dqux9NTsFSzNB6+g/CzztCpRzYZcKGCDacuTy3PcisdMLDSi5U0eDW5JkbyxYK0zQrKMuuWDAD3v
+        tUJlSPYiTqcEEfaJ3eeHU3cBZoSiEFjYLqkTNsMmay9MsEhucDyBtK6wS24hgOVyFhxMQ6lvqk5C
+        behFaUqtpC53doklR5vtIzxoUt5cpMutXK6cGyuY7d706OpS0cQkaU56gOZJHUJ7ASQrjgeSR/RS
+        zo/HGHqENHUy03mcEbX5jk3X1wpAMrCUG2dcMTy8auGQRZtprpZyLZzVHX0hy6KmFXG8YaoXrTCI
+        eWZOaZZSX2hJUKDHWlg3cgZjtH22JC4Z0Q19IVgnMerVBqNOKc9r8LxzhNMQo5uDdBQF+kQWoykR
+        p+J23vujCOq5+3G4CSBVMmxj2WMEzivMri0z1ZqYX0xi28t2z4WSZLqluN/rCtGdzdYk9kuEOGcj
+        M+EtksGOoY1zKjMaY55IqaE2cmKHEr29hYMmixsx1kWuVyUnotZtKnuwojgcg0kGOuuoyb2xj0fu
+        0mhosEwSvopMVB8EoG74TegpXuFrijhExsbWWEdbnJrsoKNWdPPizbVQB+60dpaql1gHatmlfIsL
+        Qrl3zkNirNckp1CQV8PeSIyGWV5CuxMW5u2AbzF0MHaFW7U+aukbeR0Sp/DMH3gCd4NzmA3xaYut
+        BZKOa5cd24TQOmduTtqLfPSFpZJyYQlVwa5MRl1xqeMusKXgZVUlYhOpVYSBJQJVS1xhtcYO1qy7
+        yFc67P3TfsNpuBiXRNAsQGpMB1I8EzaRb8HRExtR0WNre5Yc97jWWdPDT7V6ODbBzVlnh+10Y4OK
+        8ZGrrqiNrE9F0NsLW96Z1bZS7U7fDWDktg3rT4Hd61x9IThy3gD8hZS8Ag+mnZTEPij3t5xtI+rW
+        YNc1FxrLlPN7Qa6GU2mo+9xkls5BsfOUaqrQPt3AyjQrSS7Lc44SjVcXG6dE3aZl4g0eS9Qp8vao
+        ma73fKxFopr1i/xKFRRd5XJmLjODEYkBNdxDQ8SSumWxDW0OaG6xCFzdIMvznLkHk4jPhyEfs2LM
+        dzUS4zSSNjngDweJ4yZ0l1iFcT2aQky38faCe8cl5xIeyV6ReBfJm3iSFUkkccMsCAuuokDyNVmw
+        rIA5BAl6q9XdRboskF2oL4ILRaFHInG1clnbeqxMdVQV192oXZjLskbGklK3tBj5AeMreCN4q+6m
+        nGVpg+C+BWp+3UaSQ4dUdT6Chm2xqxRWjdr2rC6q236TiIOYk92J2ghXKW2X7ZGWjytJPFZjat/E
+        rdOZxjqbsHQkNfUwCS6/tI6isqnMLLBcJu8yenE2rCRAOOa4JjzJoxYMcBwfj2qlEXhZLWrRNVZr
+        CSDDTFmXSO4SuZ6IZagop5AfF3AsT4hZL+RELZVOYGjEuWypFdzLrakD30vm/dxsznUuQV1giYjT
+        u8CqaBWEtJIqvo+R4+rCj03h3s4rfZextaEdRfnoUb6Ox+dAXUNYEitc5mqGWE0LwnXh9iJjK1AU
+        Ck+v7a0ohr4wLzBbXoXNKTLM85nJE/KKDQe5XqhOP/WehUPctWDUS8oCsRG8zsKVPrEYofmVcdv6
+        IWErcbPHMDKiJzq4+HvFqOXbWUKSPcbLa8ucjsXNrqvD3sidiNueUBFd0N5WWq33w0VmdmJY5U24
+        t8PribUCdIvIqtrOpzBOLGUmFfQzdzGv/DCvKQCFo6QUx4DhmDiSdG/FsEZ6xTan2sQQ0eVlMVnY
+        w9k47sNKt87riTUTOpCTC6UfWSleFm6cIAdH6wS6j65SZ0UOrY0brMWxGHFdXlBQ086bxFI6GQNl
+        DruJZ5EDii5OMr9JxzzY+ArbAzaTInfB7H1NcLAOC7hSVfb2iXW37NZOmkLg16ERj3Hn7JtYT7f4
+        WULr4OheOGI1pjw3yQ1emhFHbk+1FeqBICR9HLndunAMiDpOqVk2QUsZ5mKRI5iwP5MVs8fKs7DL
+        T9QqT09073YauqiKrk8lV7puDqWFLyb8yJiOFTNrOSMYTj/ebCo4Vdzq3Avj0tZCoMJN6WD+P57e
+        rqUviqD5vR7wCZpFHnqAYljaxxDMJ0LoMeDnIE2X56AeP15427GCz3dm0JTFXQk9kB/fP16WQR11
+        +Xwdvl/Qn/76c77q92XiQ7focg/Wfz79/c8nFCHwP59+/JzvfqF3nz1//JxLBQZpyOAeQxKAgoCe
+        dz5JIpCAEIch/Bxu6P+LcEngP8L1aITCCN/DQIhhAe7/HKQA+SOyrCzT+fbkvrj8jo8WtN0joDdd
+        9/QLL2FXPATNQ568cDP/fxY8FahnK8w+CphZAz1ry7vUmgUF/ELizVCflF3jvmqVZ6LexMysYPNq
+        1mvAj6GbwvG3WA3vKuVFz2FE/Kx5fmbzswS8N7sno+3mO+5LuE8wnOXcA8phkHT5q/0utO7Wmaki
+        APUrPe9W0t2pN/HYgBC24xzJ3aMwgR8EbwPr/r5i2uRVXoegy9pnf3+Xihkoa/ie0xbm1V38dQ8z
+        +kLnS2QvoT5r07fvd9l8tHu/wJ96WHtlkzyS8xr9W0DPaY0fy+bOW9eWTz+BrvmgsR+S241g8X7i
+        F8X8qnqR718B76T2a8e38X7t+hLuO+QF+PE2+GexjXyN/J/P25YtyD43eGX6Bj23gaD24/cEzQXE
+        fTyFNO27Lh8y0Pyq3QPY+HVSva777bzFm29d9Q0U3162+Tdv/Ja0zbfnAvW3f6MsvFDUzLsrB+9W
+        8MvrUD33n0++T6TNe3JelvPa/mh/JPp9pfyEvluaTVu/Vd8XXt9+/3iXgztZSQ2DN1K+nucN+uf7
+        /L3M9fJU8kv+7j48nlDe3se+rIVfHxGfcmLCImjuCZlZTLIvEjCXxsB9gP8x7r0yGP8txr+/7910
+        ry9K/8sB5mrxH0v3SyX6xdnvv8T//7AS3g7EtqzcrIzmjHhvteNhrB5nH8s8G+q5++v73c9HyAf2
+        uah+rJ8ogn//439SP5+eT8dbnbRf1bIv4K+LYdtmLorFvymHM4gj+b+qiI95gt+VxM91Gqe/Ar4K
+        7+2Af8cN8WHsT7UYJZC3oto1H4/meVOBALT3DffXjz9+/Dc5Z1riShcAAA==
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '1168'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      are an assistant of a finance team."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"Remind
+      billing@acme.example of invoice 1043, with the amount due."}]},{"type":"function_call","call_id":"call_6612e7e83b854a6ea77f6550e4ee3efe","name":"look_up_invoice","arguments":"{\"invoice_number\":\"1043\"}"},{"type":"function_call_output","call_id":"call_6612e7e83b854a6ea77f6550e4ee3efe","output":[{"type":"input_text","text":"{\"amount\":
+      \"EUR 4,200\", \"status\": \"overdue\"}"}]}],"stream":false,"tools":[{"name":"look_up_invoice","parameters":{"type":"object","properties":{"invoice_number":{"type":"string"}},"required":["invoice_number"]},"strict":null,"type":"function","description":"Looks
+      up an invoice by its number."},{"name":"send_email","parameters":{"type":"object","properties":{"to":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},"required":["to","subject","body"]},"strict":null,"type":"function","description":"Sends
+      an email."}]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '1102'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/71WyY7jNhC991cIOnsMyZa3Pg0CJEiAHIJJ5xQPhJJUspmmSIWLp42G/z1FUpLl
+        LZgEkwBGo1mPLNby6lHvT1EUQ1mi1nmr5E5Bo+PnSFjOJw4qoHzdKWlFRdYauMZgZpwzsSPbOy3J
+        0MIRFS3jCg/IZUsLAk5+cymblqPBKgdDW9LVZplmq/lqGVCFcIstPIZKSTUOp1b4p0VRHvMWBXBz
+        JDCZJh5jLsRYoW7zZF3XCcyT2SpdZLMKkmRZJHWyBoSiytaralaUZZYsqhQWGcyhWMfBRQM7PCdV
+        SmHwzeQuAfKrmRQ+Raah4FidM2SizzGv0ADjFzVkorUmNwqErqVqwJAft+H3zx2sjbJlbx2ONfCW
+        S2v8WfmKt6CRkucl8MvbGlkhd2HuWvNh+YFbAfEAKH/5eLss/sDS9JWjEDDsDje7KH0tQkUcV9TO
+        NiiMuzN+38ZGbuPnbU+Ij1A2OMU3cNXYxpNtrK2/wG/6hA0TFMRz9JM4SFZilCbZPJIHVJUN2wtZ
+        Hf3eH5FzOdluBf1e9kxH9INIdR4iswcTsbEXwjtH0+hljxE0xFoT0dpB3//2KcomsySZBpe/cARN
+        mxR1ZYcR0dclFZHTo7QqQlCcoTYRUeCAghHlsDv5HZldXD8wAWSNXhCabXzyVQusoY7kgYz+32K2
+        xmWySTOczbJlsSmSco7psl4VS1gnWXI+GQ7V5UP+FkmK4PkLtIAqW66g2tSb5ebsREDjKBxrFFWO
+        DZHxjGkDxvrODTN5Bs2x9QdrKzwZPbVij57obyBrC4qsyC/JR/wNuuDGxNXqzngSdGDS6rznWajR
+        QERSn6alWYNyj/krHh9iisIWHY3jWbYPfCUV0VJcaFI3vm6b64OximYopBtjTaPooQYrZpve7obE
+        V8+AqED15SEaNw2oPqhh8DXUaI6UiYuoZnghVhrVgeiZG9ZLYw2WmxDvo1YQIBWOa2qwad3gWm9O
+        u3J2mXWpBl0Z1qNu+n2hiV0qNCSF1Mw3p89+SCi0de/GytfNGhmfAasv9NHLZb5DMb64U7tesZLJ
+        PWAkk/3Bwd/t0S7dEdIBp8H5tVAm95Fvfq+RBvj1hr7SX7DINUlJuR8XSNgm98+YNqMjFx3Qt7pb
+        oS4Va3ve/yzlq45sG4EYZLA4Rsxo4l9ToJreKgKnM7lt825/fF0iTdPVwIjB3ctO3wRET3VVNJpJ
+        oiVx+9LuG+395yGQK3RETXr23LyOwNPw/2nUA1csprAainL/ngH6PO5fd1f3zN30z8Xgn7/h2+au
+        Fl5M0KOe/EqKq11DvOpOv06Sv3Ht3fv5jyo+GZ/uHut/74DU4j9rd6dEN8FObvL/H5gwPIhGtjmX
+        O+pIMWiHN7b+7dusg0HR8f7b6/wB6bFrUb3Uz3Qxnzx9jX7G4XX8opi5p2V34PtiaAzP09n+gRwS
+        OE+av1NEf0/1SBKvdXq1vgfcS2944B+5vpLi2TwdNNXqy5eZZgoqMG7e3k9Pp78AcskLXAUNAAA=
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '2569'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      are an assistant of a finance team."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"Remind
+      billing@acme.example of invoice 1043, with the amount due."}]},{"type":"function_call","call_id":"call_6612e7e83b854a6ea77f6550e4ee3efe","name":"look_up_invoice","arguments":"{\"invoice_number\":\"1043\"}"},{"type":"function_call_output","call_id":"call_6612e7e83b854a6ea77f6550e4ee3efe","output":[{"type":"input_text","text":"{\"amount\":
+      \"EUR 4,200\", \"status\": \"overdue\"}"}]},{"type":"function_call","call_id":"call_b28e60914e2246b9b0c3e16f7b6a8040","name":"send_email","arguments":"{\"to\":\"billing@acme.example\",\"subject\":\"Reminder:
+      Invoice 1043 overdue\",\"body\":\"Hello,\\n\\nThis is a reminder that invoice
+      1043 is overdue. The amount due is EUR 4,200.\\n\\nPlease arrange payment at
+      your earliest convenience.\\n\\nBest,\\nFinance Team\"}"},{"type":"function_call_output","call_id":"call_b28e60914e2246b9b0c3e16f7b6a8040","output":[{"type":"input_text","text":"Sent."}]}],"stream":false,"tools":[{"name":"look_up_invoice","parameters":{"type":"object","properties":{"invoice_number":{"type":"string"}},"required":["invoice_number"]},"strict":null,"type":"function","description":"Looks
+      up an invoice by its number."},{"name":"send_email","parameters":{"type":"object","properties":{"to":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},"required":["to","subject","body"]},"strict":null,"type":"function","description":"Sends
+      an email."}]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '1609'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/71WyY7jNhC991cIOnsaktpt2TnNJbecspyCAUGJJZvTXBQu3W00/O8pUrstDyZB
+        JjeJjyKrXr16pY+HJElpXYO1pDX6aKi06U+J8kJsAlTR+uVotFcMVxsqLHTLXAiujrj2ga+40NIz
+        GHxNGbyC0C2+IHCJm2stWwEOGKEOt+TlYZdvy6dy36EG6C1WRgyM0WYeTmPgLw+qPpMWFBXujGD2
+        mEWMhxBTA7Yl2ZaW5b44FKzMin22z7JdlTXZvsqfdzTbl6yomiw/5M+0KJvmwGCXdkdIeoQpqVor
+        B++OhATwXMu1iilySysBbMqQqyFHwsBRLhYcctV6R5yhyjbaSOrwnLDhzy89bJ3x9bA6fibpO9He
+        xW/1C9yCTmtBaiqWt0nNQIQwj637tPskvKLpCJh4+Xy7rr5C7QbmMATodnc3hygjFx0jAydqAuZg
+        3ECV0u4qxxEU+ogqq1aQQHSI4jc8PKGJAckVxps4nfRi+0xrCY/wTgPTCTKZ6FcwzEPC1avmNSR5
+        tn16TH4/QUIlStYlEbTJz3/8mmw3RZY9pss7z22odjqwHEIY8Uv/NIbZC0za4zf0xZ53+6Avmh1Y
+        WT4XFRS7vM6r8eK0PVEbb204KpigKN6wWUbYaBFRinKzjiLTI4Svzgfqpo6awCEXiToNIn4YcuhE
+        1lKDQgGxFA3qruvnIG9sK1hpK4ReufaWDPogkYdRQFhP2WKP0PoE5AXOdzEDQTh9DxXbU6cz7H6r
+        1cJL+raLLAiM2BuUUpdoCg0W3nWJMu7lsB7EHVYDZYyagZjUeimpGYIaG9bSBtwZMwkRNRwWJmPB
+        vKKciOODpTXUi64Qd4uAgDYw59SBbEPD+bic93T2mfWpdn4wvs/qOInx0qeCYq+05bE4Q/ZjQl1Z
+        T6ENIm/e6XQCvF34WrQ5cgQ1v7h3qcFpss0aMLO3qen7824/7dOdIT1wGQ+/NrhsHfnP73XoUeJ6
+        w8D0G1TEAjX1aU6Q8pLE8WPd7JNFBeytXzKwteHtoPtftH6xiW8Tqkbbqs4Jdxb1Jyswk0WlispY
+        TIHfEN+Sfn96TZHF7pJ0puB+IuMsR3maK9KwJ1GWqO3leix0PJ90gVyhM2niuAr9OgMvk2vOahDI
+        4gbYYlbc3jNCX+b1G6y5G0839QsxxLE1/pMsPmu8igN10UH3aoIjh9lQEGSRi5UCoDUyEsEfxn2l
+        2fkfMb4YZNYPU/xfHoBu8cPK3TvRTbCbm/z/ByWMA9Hplsz+RrJxsY2z79D9nKKZq3r4Z5p+/CJ2
+        bapL/yy2283D9/hn2k3HN8PdmpetwOtm6JwgeXG6Y4cIPmXyW44Y72H3LPHap5+yNWAtvXHA3zv6
+        yoqLcjt6qrfLyYw9RRl1od8+Lg+XvwEegyWMvQwAAA==
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '1286'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+version: 1

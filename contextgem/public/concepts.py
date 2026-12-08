@@ -1,27 +1,12 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module for handling concepts at aspect and document levels.
 
 This module provides classes for defining different types of concepts that can be
 extracted from documents and aspects. Concepts represent specific pieces of information
-to be identified and extracted by LLMs, such as strings, numbers, boolean values,
+to be identified and extracted by models, such as strings, numbers, boolean values,
 JSON objects, and ratings.
 
 Each concept type has specific properties and behaviors tailored to the kind of data
@@ -58,13 +43,20 @@ class StringConcept(_StringConcept):
     :vartype description: str
     :ivar examples: Example strings illustrating the concept usage.
     :vartype examples: list[StringExample]
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -74,20 +66,38 @@ class StringConcept(_StringConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "document title" vs "key findings").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "document title",
+        rather than several, e.g. "key findings". Without it,
+        an LLM infers the number of items from the concept's name and description.
     :vartype singular_occurrence: StrictBool
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/string_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_StringItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_string_concept.py
             :language: python
             :caption: String concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_BooleanConcept)
@@ -102,13 +112,20 @@ class BooleanConcept(_BooleanConcept):
     :vartype name: str
     :ivar description: A brief description of the concept (non-empty string, stripped).
     :vartype description: str
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -118,21 +135,48 @@ class BooleanConcept(_BooleanConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "contains confidential information"
-        vs "compliance violations").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "contains confidential information",
+        rather than several, e.g. "compliance violations". Without it,
+        an LLM infers the number of items from the concept's name and description.
+        A decision model
+        (``DocumentDecisionModel``) extracts at most one item for a concept in any case,
+        unless the text is sent in parts (``max_paragraphs_to_analyze_per_call`` passed to
+        the extraction method): it then returns an item for each part, and rejects a concept
+        with ``singular_occurrence=True`` with ``ValueError``.
     :vartype singular_occurrence: StrictBool
+    :ivar decision_threshold: The lowest probability of "yes" (above 0, up to 1) with which
+        a decision model (``DocumentDecisionModel``) sets the value of the concept to True.
+        Defaults to None, in which case the ``decision_threshold`` of the decision model
+        applies. Ignored when the concept is extracted by an LLM.
+    :vartype decision_threshold: float | None
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/boolean_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_BooleanItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_boolean_concept.py
             :language: python
             :caption: Boolean concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_NumericalConcept)
@@ -150,13 +194,20 @@ class NumericalConcept(_NumericalConcept):
     :ivar numeric_type: Type constraint for extracted numbers ("int", "float", or "any").
         Defaults to "any" for auto-detection.
     :vartype numeric_type: Literal["int", "float", "any"]
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -166,21 +217,38 @@ class NumericalConcept(_NumericalConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "total revenue" vs
-        "monthly sales figures").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "total revenue",
+        rather than several, e.g. "monthly sales figures". Without it,
+        an LLM infers the number of items from the concept's name and description.
     :vartype singular_occurrence: StrictBool
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/numerical_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_IntegerItem | _FloatItem | _IntegerOrFloatItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_numerical_concept.py
             :language: python
             :caption: Numerical concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_RatingConcept)
@@ -195,16 +263,23 @@ class RatingConcept(_RatingConcept):
     :vartype name: str
     :ivar description: A brief description of the concept (non-empty string, stripped).
     :vartype description: str
-    :ivar rating_scale: The rating scale defining valid value boundaries. Can be either a RatingScale
-        object (deprecated, will be removed in v1.0.0) or a tuple of (start, end) integers.
-    :vartype rating_scale: RatingScale | tuple[int, int]
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar rating_scale: The rating scale defining valid value boundaries, as a tuple of
+        (start, end) integers.
+    :vartype rating_scale: tuple[int, int]
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -214,21 +289,43 @@ class RatingConcept(_RatingConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "product rating score" vs
-        "customer satisfaction ratings").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "product rating score",
+        rather than several, e.g. "customer satisfaction ratings". Without it,
+        an LLM infers the number of items from the concept's name and description.
+        A decision model
+        (``DocumentDecisionModel``) extracts at most one item for a concept in any case,
+        unless the text is sent in parts (``max_paragraphs_to_analyze_per_call`` passed to
+        the extraction method): it then returns an item for each part, and rejects a concept
+        with ``singular_occurrence=True`` with ``ValueError``.
     :vartype singular_occurrence: StrictBool
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/rating_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_IntegerItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_rating_concept.py
             :language: python
             :caption: Rating concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_JsonObjectConcept)
@@ -248,7 +345,8 @@ class JsonObjectConcept(_JsonObjectConcept):
         Supports generic aliases, union types, nested dictionaries for complex hierarchical structures,
         lists of dictionaries for array items, Literal types, and classes with type annotations
         (Pydantic models, dataclasses, etc.) for nested structures. All annotated types must be
-        JSON-serializable.
+        JSON-serializable, and mappings must have string keys (``dict[str, ...]``), as JSON
+        objects do. Extracted values are validated strictly against the structure.
         Examples:
 
         - Simple structure: ``{"item": str, "amount": int | float}``
@@ -268,21 +366,30 @@ class JsonObjectConcept(_JsonObjectConcept):
         ``dict[str, Address]`` is not allowed. Use alternative structures like nested objects
         or lists of objects instead.
 
-        **Note**: When using classes that contain other classes as type hints, inherit from
-        ``JsonObjectClassStruct`` in all parts of the class hierarchy, to ensure proper conversion
-        of nested class hierarchies to dictionary representations for serialization.
+        **Note**: A class may have fields whose types are other classes, at any depth: they
+        are converted to nested structures, with no base class needed. Only the classes
+        defined inside a function, in a module with ``from __future__ import annotations``,
+        are to inherit from ``JsonObjectClassStruct``, as the classes that their annotations
+        name cannot be found otherwise.
 
         **Tip**: do not overcomplicate the structure to avoid prompt overloading.
     :vartype structure: type | dict[str, Any]
     :ivar examples: Example JSON objects illustrating the concept usage.
     :vartype examples: list[JsonObjectExample]
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -292,21 +399,38 @@ class JsonObjectConcept(_JsonObjectConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "product specifications" vs
-        "customer order details").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "product specifications",
+        rather than several, e.g. "customer order details". Without it,
+        an LLM infers the number of items from the concept's name and description.
     :vartype singular_occurrence: StrictBool
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/json_object_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_JsonObjectItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_json_object_concept.py
             :language: python
             :caption: JSON object concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_DateConcept)
@@ -321,13 +445,20 @@ class DateConcept(_DateConcept):
     :vartype name: str
     :ivar description: A brief description of the concept (non-empty string, stripped).
     :vartype description: str
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -337,21 +468,38 @@ class DateConcept(_DateConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "contract signing date" vs
-        "meeting dates").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "contract signing date",
+        rather than several, e.g. "meeting dates". Without it,
+        an LLM infers the number of items from the concept's name and description.
     :vartype singular_occurrence: StrictBool
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/date_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_DateItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_date_concept.py
             :language: python
             :caption: Date concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_LabelConcept)
@@ -382,13 +530,20 @@ class LabelConcept(_LabelConcept):
     :ivar classification_type: Classification mode - "multi_class" for single label selection,
         "multi_label" for multiple label selection. Defaults to "multi_class".
     :vartype classification_type: ClassificationType
-    :ivar llm_role: The role of the LLM responsible for extracting the concept
-        ("extractor_text", "reasoner_text", "extractor_vision", "reasoner_vision").
-        Defaults to "extractor_text".
-    :vartype llm_role: LLMRoleAny
+    :ivar model_role: The role label of the model that extracts the concept when
+        a ``DocumentModelGroup`` is used: the concept is routed to the model in the group
+        with the same ``role``. Defaults to None, which routes the concept to the model
+        without a role. Ignored by a standalone model, which extracts every
+        concept it is given.
+    :vartype model_role: str | None
+    :ivar modality: The document content the concept is extracted from: "text", "image",
+        or "multimodal" (text and/or images, whichever the document has). "image" and
+        "multimodal" are supported for document-level concepts only. Defaults to "text".
+    :vartype modality: Modality
     :ivar add_justifications: Whether to include justifications for extracted items.
     :vartype add_justifications: bool
     :ivar justification_depth: Justification detail level. Defaults to "brief".
+        Concepts with different values are extracted in separate calls.
     :vartype justification_depth: JustificationDepth
     :ivar justification_max_sents: Maximum sentences in justification. Defaults to 2.
     :vartype justification_max_sents: int
@@ -398,18 +553,47 @@ class LabelConcept(_LabelConcept):
         Defaults to "paragraphs". Only relevant when references are added to extracted items.
         Affects the structure of ``extracted_items``.
     :vartype reference_depth: ReferenceDepth
-    :ivar singular_occurrence: Whether this concept is restricted to having only one extracted item.
-        If True, only a single extracted item will be extracted. Defaults to False (multiple
-        extracted items are allowed). Note that with advanced LLMs, this constraint may not be
-        strictly required as they can often infer the appropriate number of items to extract
-        from the concept's name, description, and type (e.g., "document type" vs
-        "content topics").
+    :ivar singular_occurrence: Whether this concept has at most one extracted item. If True,
+        at most one item is extracted, and none if there is nothing to extract: an LLM that
+        returns more than one is asked again, as for any other invalid data. Defaults to
+        False (multiple extracted items are allowed). Set it for a
+        concept with one value, e.g. "document type",
+        rather than several, e.g. "content topics". Without it,
+        an LLM infers the number of items from the concept's name and description.
+        A decision model (``DocumentDecisionModel``)
+        extracts at most one item for a concept in any case, unless the text is sent in
+        parts (``max_paragraphs_to_analyze_per_call`` passed to the extraction method): it
+        then returns an item for each part, and rejects a concept with
+        ``singular_occurrence=True`` with ``ValueError``.
     :vartype singular_occurrence: bool
+    :ivar decision_threshold: The lowest probability (above 0, up to 1) with which
+        a decision model (``DocumentDecisionModel``) selects a label of the concept.
+        Can be set for the "multi_label" classification type only: with "multi_class",
+        the most probable label is always selected. Defaults to None, in which case
+        the ``decision_threshold`` of the decision model applies. Ignored when
+        the concept is extracted by an LLM.
+    :vartype decision_threshold: float | None
+    :ivar extracted_items: The items extracted for the concept, set by the extraction
+        methods: each has the extracted ``value``, and its ``justification``, references
+        (``reference_paragraphs`` and ``reference_sentences``, the document's own objects),
+        ``reference_page_numbers`` and ``probabilities`` where these apply. For
+        the attributes of the items, see
+        https://contextgem.shcherbak.ai/concepts/label_concept/. Defaults to an empty list.
+    :vartype extracted_items: list[_LabelItem]
+    :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
+        that your application has for it. Must be JSON-serializable. Not sent to the models,
+        and kept when the concept is serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the concept, a ULID assigned when the concept is
+        created. Read-only. Kept when the concept is serialized or cloned, i.e. a restored
+        or cloned concept has the ID of the original.
+    :vartype unique_id: str
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/concepts/def_label_concept.py
             :language: python
             :caption: Label concept definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/concepts/index.html.md
+    """

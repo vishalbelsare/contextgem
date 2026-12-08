@@ -1,0 +1,202 @@
+interactions:
+- request:
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      are a helpful assistant."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"What''s
+      the weather in Tokyo?"}]}],"stream":false,"tools":[{"name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string","description":"Name
+      of the city"}},"required":["city"]},"strict":null,"type":"function","description":"Get
+      current weather for a city."}]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '496'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/61Vy5KbOhDdz1dQrCcpwBjD/MDd3VV2mRQlpMbmjpCIHjNxTfnf05IAg41TWdyN
+        y/TRo/v0Oa3PpyiKCaWgdT0oeVSk1/FLJCznzw5qCH07KmkFw2hLuIYQ7jjvxBFjn/iJgYGcQeFn
+        zOAduBzwA4GLX0xlP3AwwGpicEl6qIo0P+zyPKAKyD2WeQyUkmqZTqvgpwVBz/UAgnBzRjD5mnis
+        cynGCvRQJyUh+zTLd0VSZmVRJUnRJG1SllDlDS0PLCv3u7w67PfNjrEsYfs4HNGTI1yLolIY+GVq
+        VwCeqzspfImdJg0Hdq2wE1ONNQNDOr7isBODNbVRROhWqp4YPMct+P5jhLVRlk7ReVtPftXSGr9X
+        vsE9aKTkNSV8fVsvGXCX5nEwX4ov3AoSz4Dyly+Xy+Y/oGZiDlOAsDrc7LL0XARGnFbU0fYgjLsz
+        /nyNaWfOr/HLa/xNvp3la3zx2wN9mFoduuL/ZrSCPMmS5FA2eVXQpmrbrChTmla7XXFg151hU0sf
+        N7Jti6Z0jSQ5YYcCsj3dt0nK6PUQQXrwPICpP1BjJ9TkDGpDjPU1zOq8guY8+J2tFb4tnuTYoxf8
+        DW0biMIo8HUbsJPBIU4wKFTYECpC7520up4YDyTNLUEf9gOqjtAT1G9wfogpTFuMDY2z/BQ6h37S
+        UqzcOQrZLXONMFahmkK5MbQoSg/1wDrbT3EnFxdFpgQjaqIn1rbviZqSmi2gSQvmjJW4jNoOVrbV
+        oN475MJ005BoieUm5PuoFQhIBUtODfSDk7D14XSkc6xsLDU4bP5edNOvC00cS3kH1Ujd+eZM1c8F
+        hbaeJObtebNGxlfA6tWk8IOjPoJYXjz6fvJu8rwFLAbGtHE+737rWO4CGYHLfPjtyEi2kf/9XiMN
+        4bcLJqY/oKk1EEVPS4KE7Ws/0LVZbFl1QN9PIAaaqm6YdP8PmIhapVB30WjzCEUQkciNpq9/OQ9G
+        bjTaqicL6Y6PGz6LqEt1wxaaEfWIol7HneGCqJax+8z/xUMj2UaYic81fl4vn4SLz4Nz8wK8zP8v
+        iw45KjsFbKZsmcwc+LHs6XjD+Ajc9dTd7B+H+eXfnI+3o9HIoebyiPQ0s4p8cPBTsCpDQOH26T26
+        Pqoeu7XX2knF/vnpb4wUhzH5oTqzJeoNeNsVxvA6zU4PfIHgLun/ZA1/D3vkjVvDpuUWsFXePOkf
+        HX3jyXI3e8vq9YRGeRNGjJP+5+Xp8hsq1/IcFwoAAA==
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '2177'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+- request:
+    body: "{\"model\":\"gpt-6-luna\",\"input\":[{\"type\":\"message\",\"role\":\"system\",\"content\":[{\"type\":\"input_text\",\"text\":\"You
+      are a helpful assistant.\"}]},{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"What's
+      the weather in Tokyo?\"}]},{\"type\":\"function_call\",\"call_id\":\"call_2c9e4020078b496cb9ff2681c193367d\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Tokyo\\\"}\"},{\"type\":\"function_call_output\",\"call_id\":\"call_2c9e4020078b496cb9ff2681c193367d\",\"output\":[{\"type\":\"input_text\",\"text\":\"Weather
+      in Tokyo: Sunny, 22\xB0C\"}]}],\"stream\":false,\"tools\":[{\"name\":\"get_weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\",\"description\":\"Name
+      of the city\"}},\"required\":[\"city\"]},\"strict\":null,\"type\":\"function\",\"description\":\"Get
+      current weather for a city.\"}]}"
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '782'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/61WS47jNhDd9ykErXsGkv/OdhZBNlllFwwIiizZTFOkwk/3GA0Dc425Rc6Qo+Qk
+        KVKiPrY8mMXsrHok6/deld+fsiynjIG1pDX6ZGhj818y5aV8DlBF2cvJaK84WmsqLXRmIaVQJ7S9
+        4ycaWnoBg585h1eQusUPBK7xMNNNK8EBJ9ThkXJ/3JWb/Xqz7VAD9BEGxmgzDac28LcHxS6kBUWl
+        uyBYfCwiJkKIuQHbkmK/O6z5/rg9rhivttui2FVFXRyOBeyBHfZ8ddgXdMXWlFe82vFqn3dPNPQE
+        Y1JMKwdfHAkJ4LtWaBVTFJZWEviYoVApR8LBUSFnNRSq9Y44Q5WttWmow3fCgT8/97B1xrNkHa41
+        9AvR3sW7+gXuQae1JIzKubdGc5AhzFPrPuw+SK9oPgAmOp8e19VfwFyqHIYA3enOc4gy1qKrSKqJ
+        GoEpGA9QpbS7yXEApT4hy6oFJBQ6RPGb++/rN5tZr9QlEyr7Q79c9HO2Wv37z6eP+fzKpQ3NylOR
+        wgsDfu1/DV56fjT29Jge5ZaxTaAHZYdqt2JwqIst3Wz44Dhvz9RGr7VAAhLs6RtyfYCNlhGlyBbr
+        KBZqgPDT+ZD5KIgRTLk0SLPAwaeUQ8eRlhrsM8h5z5E2nRwDO1EVsKAKhF6F9pak9pJYh6H/2I6m
+        RYpTdgbyApeHmIHQ914Cq825owmK12o1GwW9amIVJEbsDTKhSzSHGhXgukS58E2yB24GaygZpyYV
+        Jre+aahJQQ16s7QGd8FMQkS1gNmMsGBeBdbCiTSRaupl14iHTUBAG5jW1EHTBr34aC77cvaZ9al2
+        ch6+J30cyXjtU3kFU2krYnNS9kNCXVvPGuOOdfNO5yPg7WwsxSlFTqCmjvshkwZF8bwETKbTqNn+
+        vfurfboTpAeuw+O386lYRn66X4cjRt4eSJV+g4pYoIadpwVSviFxe1g3uTLrgL0fdxwsM6JNvP8V
+        XMa8Mci77A331hlMhiTIaMaws+N8yhVtYidP4Eh/ML+tjUVZNXRC3X6T4g5GXpqbaqEYkY9I6rk9
+        CK4j1dR2H/nv+Gim6wwjibHORumEuLiLgpon4HWcqZMOhVIKA3y2CFIwg+HztKdpXHcb566nwXPc
+        RMPfjNm12qu4I29Ho9MtmayVYjC2cQoeD53B4PW0/MYNHrFbec2VVBbr56cfUVLezck3I9wSqxfg
+        ZVk4J0m5Oj8QBoLrovmeNqIf/kgct4otN0vAUnrDqH/09I0oy3I/qMvb+YxGglNOXSD/+/Xp+j8D
+        xTOEhgoAAA==
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '1158'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+version: 1

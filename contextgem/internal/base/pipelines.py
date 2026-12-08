@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module that defines base classes for extraction pipeline subclasses.
@@ -22,9 +7,8 @@ Module that defines base classes for extraction pipeline subclasses.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import BeforeValidator, Field
 
@@ -53,23 +37,3 @@ class _ExtractionPipeline(_AssignedInstancesProcessor):
         default_factory=list,
         description="Concepts to extract; specific data points.",
     )  # using Sequence field with list validator for type checking
-
-
-# TODO: Remove this class in v1.0.0.
-@_disable_direct_initialization
-class _DocumentPipeline(_ExtractionPipeline):
-    """
-    Internal implementation of the DocumentPipeline class.
-    """
-
-    def __init__(self, **data: Any) -> None:
-        """
-        Initialize DocumentPipeline with deprecation warning.
-        """
-        warnings.warn(
-            "DocumentPipeline is deprecated and will be removed in v1.0.0. "
-            "Use ExtractionPipeline instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        super().__init__(**data)

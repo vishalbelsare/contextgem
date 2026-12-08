@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module defining the base classes for concept subclasses.
@@ -22,31 +7,27 @@ Module defining the base classes for concept subclasses.
 
 from __future__ import annotations
 
-import warnings
 from abc import abstractmethod
 from datetime import date, datetime
-from types import UnionType
-from typing import Any, List, Literal, Union, get_args, get_origin  # noqa: UP035
+from types import GenericAlias, UnionType
+from typing import Any, List, Literal, Self, Union, get_args, get_origin  # noqa: UP035
 
 from pydantic import (
     BaseModel,
     Field,
     PrivateAttr,
     StrictBool,
+    StrictFloat,
     StrictInt,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
-from typing_extensions import Self
 
 from contextgem.internal.base.attrs import _ExtractedItemsAttributeProcessor
-from contextgem.internal.base.data_models import _RatingScale
 from contextgem.internal.base.examples import _JsonObjectExample, _StringExample
 from contextgem.internal.base.items import _ExtractedItem
-from contextgem.internal.decorators import (
-    _disable_direct_initialization,
-    _post_init_method,
-)
+from contextgem.internal.decorators import _disable_direct_initialization
 from contextgem.internal.items import (
     _BooleanItem,
     _DateItem,
@@ -60,17 +41,18 @@ from contextgem.internal.items import (
 from contextgem.internal.llm_output_structs.concept_structs import (
     _LabelConceptItemValueModel,
 )
-from contextgem.internal.loggers import logger
-from contextgem.internal.typings.aliases import (
-    ClassificationType,
-    LLMRoleAny,
-    NonEmptyStr,
-    ReferenceDepth,
-)
 from contextgem.internal.typings.typed_class_utils import (
     _get_model_fields,
+    _get_unresolved_class_advice,
     _is_typed_class,
     _raise_dict_class_type_error,
+)
+from contextgem.internal.typings.types import (
+    ClassificationType,
+    Modality,
+    ModelRole,
+    NonEmptyStr,
+    ReferenceDepth,
 )
 from contextgem.internal.typings.types_normalization import _normalize_type_annotation
 from contextgem.internal.typings.types_to_strings import (
@@ -94,11 +76,21 @@ class _Concept(_ExtractedItemsAttributeProcessor):
     description: NonEmptyStr = Field(
         ..., description="Concept description (required, non-empty string)."
     )
-    llm_role: LLMRoleAny = Field(
-        default="extractor_text",
+    model_role: ModelRole | None = Field(
+        default=None,
         description=(
-            "LLM role used for this concept. Valid values: 'extractor_text', 'reasoner_text', "
-            "'extractor_vision', 'reasoner_vision'."
+            "Role label of the model that extracts this concept when a DocumentModelGroup "
+            "is used: the concept is routed to the model in the group with the same `role`. "
+            "Defaults to None, which routes to the model without a role. "
+            "Ignored by a standalone model, which extracts every concept it is given."
+        ),
+    )
+    modality: Modality = Field(
+        default="text",
+        description=(
+            "Document content the concept is extracted from: 'text', 'image', or "
+            "'multimodal' (text and/or images, whichever the document has). 'image' and "
+            "'multimodal' are supported for document-level concepts only."
         ),
     )
     add_references: StrictBool = Field(
@@ -114,7 +106,7 @@ class _Concept(_ExtractedItemsAttributeProcessor):
     )
     singular_occurrence: StrictBool = Field(
         default=False,
-        description="If True, restrict extraction to a single item.",
+        description="If True, at most one item is extracted.",
     )
 
     _extracted_items: list[_ExtractedItem] = PrivateAttr(default_factory=list)
@@ -128,7 +120,6 @@ class _Concept(_ExtractedItemsAttributeProcessor):
 
         The type of item as it should appear in prompts.
         """
-        pass
 
     @property
     @abstractmethod
@@ -138,7 +129,6 @@ class _Concept(_ExtractedItemsAttributeProcessor):
 
         The class used for extracted items of this concept.
         """
-        pass
 
     @abstractmethod
     def _process_item_value(self, value: Any) -> Any:
@@ -147,23 +137,22 @@ class _Concept(_ExtractedItemsAttributeProcessor):
 
         Process the item value with a custom function on the concept.
         """
-        pass
 
     @classmethod
     def _validate_concept_extraction_params(cls, data: dict[str, Any]):
         """
         Validates the parameters used for concept extraction within a specific context of
-        LLM roles.
+        the concept's modality.
 
         :param data: A dictionary containing parameters related to concept extraction.
         :type data: dict[str, Any]
-        :raises ValueError: If the LLM role ends with "_vision" and `add_references`
+        :raises ValueError: If the modality is "image" and `add_references`
             is set to True, as this combination is not supported.
         """
-        llm_role = data.get("llm_role")
-        add_references = data.get("add_references")
-        if llm_role and llm_role.endswith("_vision") and add_references:
-            raise ValueError("Vision concepts do not support references.")
+        if data.get("modality") == "image" and data.get("add_references"):
+            raise ValueError(
+                "Concepts extracted from images do not support references."
+            )
 
     @model_validator(mode="before")
     @classmethod
@@ -191,7 +180,7 @@ class _StringConcept(_Concept):
         description="Example strings illustrating how this concept should be extracted.",
     )
 
-    _extracted_items: list[_StringItem] = PrivateAttr(default_factory=list)
+    _extracted_items: list[_StringItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
 
     @property
     def _item_type_in_prompt(self) -> str:
@@ -231,7 +220,19 @@ class _BooleanConcept(_Concept):
     Internal implementation of the BooleanConcept class.
     """
 
-    _extracted_items: list[_BooleanItem] = PrivateAttr(default_factory=list)
+    decision_threshold: StrictFloat | None = Field(
+        default=None,
+        gt=0,
+        le=1,
+        description=(
+            "Lowest probability of 'yes' with which a decision model sets the value "
+            "of this concept to True (0 < threshold <= 1). Defaults to None, in which "
+            "case the `decision_threshold` of the decision model applies. Ignored when "
+            "the concept is extracted by an LLM."
+        ),
+    )
+
+    _extracted_items: list[_BooleanItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
 
     @property
     def _item_type_in_prompt(self) -> str:
@@ -278,7 +279,7 @@ class _NumericalConcept(_Concept):
         ),
     )
 
-    _extracted_items: list[_IntegerItem | _FloatItem | _IntegerOrFloatItem] = (
+    _extracted_items: list[_IntegerItem | _FloatItem | _IntegerOrFloatItem] = (  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
         PrivateAttr(default_factory=list)
     )
 
@@ -298,12 +299,12 @@ class _NumericalConcept(_Concept):
             return _format_type(int | float)
 
     @property
-    def _item_class(self) -> type:
+    def _item_class(self) -> type[_IntegerItem | _FloatItem | _IntegerOrFloatItem]:
         """
         Returns the item class type for numerical concepts based on numeric type.
 
         :return: The appropriate numerical item class.
-        :rtype: type
+        :rtype: type[_IntegerItem | _FloatItem | _IntegerOrFloatItem]
         """
         if self.numeric_type == "int":
             return _IntegerItem
@@ -312,7 +313,7 @@ class _NumericalConcept(_Concept):
         else:  # "any"
             return _IntegerOrFloatItem
 
-    def _process_item_value(self, value: int | float) -> int | float:
+    def _process_item_value(self, value: float) -> int | float:
         """
         Processes and validates a numerical value for numerical concepts.
 
@@ -330,61 +331,38 @@ class _RatingConcept(_Concept):
     Internal implementation of the RatingConcept class.
     """
 
-    rating_scale: _RatingScale | tuple[StrictInt, StrictInt] = Field(  # type: ignore
+    rating_scale: tuple[StrictInt, StrictInt] = Field(
         ...,
-        description=(
-            "Rating scale boundaries. Prefer a tuple of (start, end) integers; "
-            "'RatingScale' is deprecated and will be removed in v1.0.0."
-        ),
+        description="Rating scale boundaries as a tuple of (start, end) integers.",
     )
 
-    _extracted_items: list[_IntegerItem] = PrivateAttr(default_factory=list)
+    _extracted_items: list[_IntegerItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
 
     @field_validator("rating_scale")
     @classmethod
     def _validate_rating_scale(
         cls,
-        value: _RatingScale | tuple[int, int],  # type: ignore
-    ) -> _RatingScale | tuple[int, int]:  # type: ignore
+        value: tuple[int, int],
+    ) -> tuple[int, int]:
         """
-        Validates the rating scale and issues deprecation warning for _RatingScale.
+        Validates the rating scale.
 
         :param value: The rating scale value to validate.
-        :type value: _RatingScale | tuple[int, int]
+        :type value: tuple[int, int]
         :return: The validated rating scale.
-        :rtype: _RatingScale | tuple[int, int]
+        :rtype: tuple[int, int]
         :raises ValueError: If the rating scale is invalid.
         """
-        if isinstance(value, _RatingScale):
-            warnings.warn(
-                "RatingScale is deprecated and will be removed in v1.0.0. "
-                "Use a tuple of (start, end) integers instead, e.g. (1, 5) "
-                "instead of RatingScale(start=1, end=5).",
-                DeprecationWarning,
-                stacklevel=2,
-            )
-            return value
-        elif isinstance(value, tuple):
-            if len(value) != 2:
-                raise ValueError(
-                    "Rating scale tuple must contain exactly 2 elements: (start, end)"
-                )
-            start, end = value
-            if not isinstance(start, int) or not isinstance(end, int):
-                raise ValueError("Rating scale tuple elements must be integers")
-            if start < 0:
-                raise ValueError("Rating scale start value must be >= 0")
-            if end <= 0:
-                raise ValueError("Rating scale end value must be > 0")
-            if end <= start:
-                raise ValueError(
-                    f"Rating scale end value ({end}) must be greater than start value ({start})"
-                )
-            return value
-        else:
+        start, end = value
+        if start < 0:
+            raise ValueError("Rating scale start value must be >= 0")
+        if end <= 0:
+            raise ValueError("Rating scale end value must be > 0")
+        if end <= start:
             raise ValueError(
-                "Rating scale must be either a RatingScale object or a tuple of (start, end) integers"
+                f"Rating scale end value ({end}) must be greater than start value ({start})"
             )
+        return value
 
     @property
     def _item_type_in_prompt(self) -> str:
@@ -411,8 +389,6 @@ class _RatingConcept(_Concept):
         """
         Gets the start value of the rating scale.
         """
-        if isinstance(self.rating_scale, _RatingScale):
-            return self.rating_scale.start
         return self.rating_scale[0]
 
     @property
@@ -420,8 +396,6 @@ class _RatingConcept(_Concept):
         """
         Gets the end value of the rating scale.
         """
-        if isinstance(self.rating_scale, _RatingScale):
-            return self.rating_scale.end
         return self.rating_scale[1]
 
     @property
@@ -435,7 +409,7 @@ class _RatingConcept(_Concept):
         return self._extracted_items
 
     @extracted_items.setter
-    def extracted_items(self, value: list[_IntegerItem]) -> None:
+    def extracted_items(self, value: list[_IntegerItem]) -> None:  # ty: ignore[incompatible-property-override]  # narrowed to the item class
         """
         Validates that all values are within the rating scale range,
         in addition to the validation performed by the parent class.
@@ -454,13 +428,15 @@ class _RatingConcept(_Concept):
         # Then, call the parent class setter for final validation and assignment
         # Need to call parent setter explicitly after custom validation -
         # .fset() pattern required when overriding property setter
-        super(_RatingConcept, type(self)).extracted_items.fset(self, value)  # type: ignore[attr-defined]
+        super(_RatingConcept, type(self)).extracted_items.fset(self, value)  # type: ignore[attr-defined]  # ty: ignore[invalid-argument-type]
 
     def _validate_rating_value(self, rating_value: int) -> None:
         """
         Validates rating values against concept-specific business logic.
 
         Checks that the rating value is within the defined rating scale range.
+        The message of the error does not give the value, which can be
+        an output of a model, as the errors on such output are logged.
 
         :param rating_value: Rating value to validate.
         :type rating_value: int
@@ -468,21 +444,30 @@ class _RatingConcept(_Concept):
         """
         if not self._rating_start <= rating_value <= self._rating_end:
             raise ValueError(
-                f"Invalid value for scaled rating concept: "
-                f"value {rating_value} is outside of the scale range "
+                f"Invalid value for rating concept `{self.name}`: "
+                f"a value is outside of the scale range "
                 f"{self._rating_start} to {self._rating_end}"
             )
 
-    def _process_item_value(self, value: int) -> int:
+    def _process_item_value(self, value: Any) -> int:
         """
         Validates the rating value against the rating scale and returns it.
 
-        :param value: Integer rating value to validate.
-        :type value: int
+        :param value: Rating value to validate, as returned by an LLM, which must
+            be an integer.
+        :type value: Any
         :return: Validated rating value.
         :rtype: int
-        :raises ValueError: If the value is outside the allowed rating scale range.
+        :raises ValueError: If the value is not an integer, or is outside
+            the allowed rating scale range.
         """
+        # The value is returned by an LLM, i.e. it may be of any JSON type, which
+        # cannot be compared with the scale. A Boolean is not a rating.
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
+                f"Invalid value for scaled rating concept: an integer is expected, "
+                f"got {type(value).__name__}"
+            )
         # Apply concept-specific business logic validation
         self._validate_rating_value(value)
 
@@ -510,7 +495,7 @@ class _JsonObjectConcept(_Concept):
         description="Example JSON objects illustrating how this concept should be extracted.",
     )
 
-    _extracted_items: list[_JsonObjectItem] = PrivateAttr(default_factory=list)
+    _extracted_items: list[_JsonObjectItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
 
     @property
     def _item_type_in_prompt(self) -> str:
@@ -552,7 +537,7 @@ class _JsonObjectConcept(_Concept):
         :rtype: type[BaseModel]
         """
         # Structure is validated and normalized in field validator, safe to pass to dynamic model creation
-        return _dynamic_pydantic_model(self.structure)  # type: ignore[arg-type]
+        return _dynamic_pydantic_model(self.structure)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     def _process_item_value(self, value: dict[str, Any]) -> dict[str, Any]:
         """
@@ -572,7 +557,7 @@ class _JsonObjectConcept(_Concept):
 
     @classmethod
     def _convert_structure_to_dict(
-        cls, structure: type | dict[str, Any]
+        cls, structure: type | dict[str, Any], concept_name: str
     ) -> dict[str, Any]:
         """
         Converts the structure (class or dictionary) to a standardized dictionary format
@@ -580,6 +565,8 @@ class _JsonObjectConcept(_Concept):
 
         :param structure: Class or dictionary defining the JSON structure.
         :type structure: type | dict[str, Any]
+        :param concept_name: The name of the concept, for the error messages.
+        :type concept_name: str
         :return: Dictionary representation of the structure.
         :rtype: dict[str, Any]
         :raises ValueError: If conversion fails.
@@ -604,35 +591,39 @@ class _JsonObjectConcept(_Concept):
                 }
             except Exception as e:
                 raise ValueError(
-                    f"Invalid structure for concept `{cls.__name__}`: {e}"
+                    f"Invalid structure for concept `{concept_name}`: {e}"
+                    f"{_get_unresolved_class_advice(e)}"
                 ) from e
 
         # Ensure we have a dictionary at this point
         if not isinstance(structure, dict):
-            raise ValueError(
-                f"Invalid structure for concept `{cls.__name__}`: "
+            raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
+                f"Invalid structure for concept `{concept_name}`: "
                 f"Processed structure must be a dict."
             )
 
         if not structure:
             raise ValueError(
-                f"Invalid structure for concept `{cls.__name__}`: empty dictionary"
+                f"Invalid structure for concept `{concept_name}`: empty dictionary"
             )
 
         # Recursively process dictionary to handle nested classes and special types
         processed_structure = {}
         for key, value in structure.items():
-            processed_structure[key] = cls._process_structure_value(value, f"{key}")
+            processed_structure[key] = cls._process_structure_value(
+                value, f"{key}", concept_name
+            )
 
         return processed_structure
 
     @classmethod
-    def _process_structure_value(cls, value: Any, path: str = "") -> Any:
+    def _process_structure_value(cls, value: Any, path: str, concept_name: str) -> Any:
         """
         Recursively processes a structure value, handling all nested scenarios.
 
         :param value: The value to process (class, dict, list, or other type).
         :param path: Current path in the structure for error reporting.
+        :param concept_name: The name of the concept, for the error messages.
         :return: Processed value with all nested classes converted to dictionaries.
         :raises ValueError: If processing fails for any nested component.
         """
@@ -646,12 +637,12 @@ class _JsonObjectConcept(_Concept):
                 dict_structure = value._as_dict_structure()
                 # Process each item in the dictionary
                 return {
-                    k: cls._process_structure_value(v, f"{path}.{k}")
+                    k: cls._process_structure_value(v, f"{path}.{k}", concept_name)
                     for k, v in dict_structure.items()
                 }
             except Exception as e:
                 raise ValueError(
-                    f"Invalid structure at `{path}` in concept `{cls.__name__}`: {e}"
+                    f"Invalid structure at `{path}` in concept `{concept_name}`: {e}"
                 ) from e
 
         # Handle other typed classes
@@ -659,19 +650,20 @@ class _JsonObjectConcept(_Concept):
             try:
                 fields = _get_model_fields(value)
                 return {
-                    k: cls._process_structure_value(v, f"{path}.{k}")
+                    k: cls._process_structure_value(v, f"{path}.{k}", concept_name)
                     for k, v in fields.items()
                 }
             except Exception as e:
                 raise ValueError(
-                    f"Invalid structure at `{path}` in concept `{cls.__name__}`: {e}"
+                    f"Invalid structure at `{path}` in concept `{concept_name}`: {e}"
+                    f"{_get_unresolved_class_advice(e)}"
                 ) from e
 
         # Handle list type hint (must have exactly one element for type annotation)
         elif isinstance(value, list):
             if not value or len(value) != 1:
                 raise ValueError(
-                    f"Invalid list at `{path}` in concept `{cls.__name__}`: "
+                    f"Invalid list at `{path}` in concept `{concept_name}`: "
                     f"List must contain exactly one element representing the item type"
                 )
 
@@ -679,7 +671,9 @@ class _JsonObjectConcept(_Concept):
 
             # If it's a dictionary, process as nested structure
             if isinstance(item_type, dict):
-                processed_item = cls._process_structure_value(item_type, f"{path}[0]")
+                processed_item = cls._process_structure_value(
+                    item_type, f"{path}[0]", concept_name
+                )
                 return [processed_item]
 
             # If it's not a dictionary, validate that it's an allowed type for list instances
@@ -699,12 +693,14 @@ class _JsonObjectConcept(_Concept):
                 _is_typed_class(item_type)
             ):
                 # For allowed types, process normally and return
-                processed_item = cls._process_structure_value(item_type, f"{path}[0]")
+                processed_item = cls._process_structure_value(
+                    item_type, f"{path}[0]", concept_name
+                )
                 return [processed_item]
             else:
                 # For other complex types, provide helpful error message
                 raise ValueError(
-                    f"Invalid list instance at `{path}` in concept `{cls.__name__}`: "
+                    f"Invalid list instance at `{path}` in concept `{concept_name}`: "
                     f"List instances can only contain primitive types (str, int, float, bool, None), "
                     f"union types (str | int, Optional[str]), literal types (Literal['a', 'b']), "
                     f"or typed classes (Pydantic models, dataclasses, etc.). "
@@ -717,11 +713,13 @@ class _JsonObjectConcept(_Concept):
             for k, v in value.items():
                 # Validate that the key is a string
                 if not isinstance(k, str):
-                    raise ValueError(
+                    raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
                         f"Invalid dictionary key at `{path}`: {k}. "
                         f"Dictionary keys must be strings, got {type(k).__name__}"
                     )
-                processed_dict[k] = cls._process_structure_value(v, f"{path}.{k}")
+                processed_dict[k] = cls._process_structure_value(
+                    v, f"{path}.{k}", concept_name
+                )
             return processed_dict
 
         # Handle special generic types like list[TypedClass]
@@ -731,7 +729,7 @@ class _JsonObjectConcept(_Concept):
         ):
             if len(value.__args__) > 1:
                 raise ValueError(
-                    f"Invalid list type annotation at `{path}` in concept `{cls.__name__}`: "
+                    f"Invalid list type annotation at `{path}` in concept `{concept_name}`: "
                     f"List must have exactly one type argument, got {len(value.__args__)}"
                 )
             if len(value.__args__) == 1:
@@ -744,20 +742,30 @@ class _JsonObjectConcept(_Concept):
                         dict_structure = arg_type._as_dict_structure()
                         return [dict_structure]
                     else:
-                        fields = _get_model_fields(arg_type)
+                        try:
+                            fields = _get_model_fields(arg_type)
+                        except Exception as e:
+                            raise ValueError(
+                                f"Invalid structure at `{path}[0]` in concept "
+                                f"`{concept_name}`: {e}"
+                                f"{_get_unresolved_class_advice(e)}"
+                            ) from e
                         processed_fields = {
-                            k: cls._process_structure_value(v, f"{path}[0].{k}")
+                            k: cls._process_structure_value(
+                                v, f"{path}[0].{k}", concept_name
+                            )
                             for k, v in fields.items()
                         }
                         return [processed_fields]
                 else:
-                    # For basic types, ensure we're using built-in list
-                    return list[arg_type]
+                    # For basic types, ensure we're using built-in list: the
+                    # list[arg_type] of a type known only at runtime
+                    return GenericAlias(list, (arg_type,))
 
         # Handle Optional type hints and ensure they only contain primitive types
         elif (
             hasattr(value, "__origin__") and getattr(value, "__origin__", None) is Union
-        ):
+        ) or isinstance(value, UnionType):
             # Check if it's an Optional (Union with None)
             args = get_args(value)
             is_optional = type(None) in args
@@ -771,15 +779,15 @@ class _JsonObjectConcept(_Concept):
                             # Ensure all literal values are JSON serializable
                             for literal_arg in get_args(arg):
                                 if not isinstance(literal_arg, JSON_PRIMITIVE_TYPES):
-                                    raise ValueError(
+                                    raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
                                         f"Invalid Literal value in Optional[Literal] at `{path}` "
-                                        f"in concept `{cls.__name__}`: "
+                                        f"in concept `{concept_name}`: "
                                         f"Literal value '{literal_arg}' is not a JSON primitive type."
                                     )
                         # For non-Literal types, check for primitive types
                         elif arg not in JSON_PRIMITIVE_TYPES:
                             raise ValueError(
-                                f"Invalid Optional type at `{path}` in concept `{cls.__name__}`: "
+                                f"Invalid Optional type at `{path}` in concept `{concept_name}`: "
                                 f"Optional[{arg.__name__}] is not allowed. "
                                 f"Optional[] can only be used with primitive types "
                                 f"(str, int, float, bool) or Literal types, "
@@ -821,7 +829,7 @@ class _JsonObjectConcept(_Concept):
     @field_validator("structure")
     @classmethod
     def _validate_structure(
-        cls, structure: type | dict[str, Any]
+        cls, structure: type | dict[str, Any], info: ValidationInfo
     ) -> type | dict[str, Any]:
         """
         Validates that the structure adheres to required format and can be properly rendered.
@@ -830,11 +838,16 @@ class _JsonObjectConcept(_Concept):
 
         :param structure: Class or dictionary defining the JSON structure.
         :type structure: type | dict[str, Any]
+        :param info: The validation info, with the name of the concept, validated
+            before the structure.
+        :type info: ValidationInfo
         :return: Validated structure converted to a dictionary representation.
         :rtype: dict[str, Any]
         :raises ValueError: If structure format is invalid or cannot be properly processed.
         """
-        processed_structure = cls._convert_structure_to_dict(structure)
+        # The name of the concept, unless it is invalid itself
+        concept_name = info.data.get("name") or cls.__name__
+        processed_structure = cls._convert_structure_to_dict(structure, concept_name)
 
         try:
             # Check that the prompt types can be rendered in a prompt-compatible string
@@ -843,7 +856,7 @@ class _JsonObjectConcept(_Concept):
             _dynamic_pydantic_model(processed_structure)
         except (TypeError, ValueError, RuntimeError) as e:
             raise ValueError(
-                f"Invalid structure for concept `{cls.__name__}`: {e}"
+                f"Invalid structure for concept `{concept_name}`: {e}"
             ) from e
         return processed_structure
 
@@ -862,7 +875,7 @@ class _JsonObjectConcept(_Concept):
                 structure_validator_model.model_validate(example.content)
         except ValueError as e:
             raise ValueError(
-                f"Invalid JSON object structure for concept `{self.__class__.__name__}`: {e}"
+                f"Invalid JSON object structure for concept `{self.name}`: {e}"
             ) from e
         return self
 
@@ -873,7 +886,7 @@ class _DateConcept(_Concept):
     Internal implementation of the DateConcept class.
     """
 
-    _extracted_items: list[_DateItem] = PrivateAttr(default_factory=list)
+    _extracted_items: list[_DateItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
 
     @property
     def _date_format_in_prompt(self) -> str:
@@ -905,13 +918,25 @@ class _DateConcept(_Concept):
         """
         return _DateItem
 
-    def _process_item_value(self, value: str) -> date:
+    def _process_item_value(self, value: Any) -> date:
         """
         Transforms a string value into an object expected by the concept.
 
-        :param value: String value to transform.
-        :type value: str
+        :param value: Value to transform, as returned by an LLM, which must be
+            a string.
+        :type value: Any
+        :return: The date.
+        :rtype: date
+        :raises ValueError: If the value is not a string, or cannot be parsed
+            as a date in the format of the concept.
         """
+        # The value is returned by an LLM, i.e. it may be of any JSON type
+        if not isinstance(value, str):
+            raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
+                f"Invalid value for date concept: a string in the "
+                f"'{self._date_format_in_prompt}' format is expected, "
+                f"got {type(value).__name__}"
+            )
         return self._string_to_date(value)
 
     def _string_to_date(self, date_string: str) -> date:
@@ -923,6 +948,8 @@ class _DateConcept(_Concept):
         :return: Python date object.
         :rtype: date
         :raises ValueError: If the string can't be parsed according to the specified format.
+            Its message does not give the string, which is an output of a model,
+            as the errors on such output are logged.
         """
 
         # Convert the user-friendly format to Python's strptime format
@@ -934,9 +961,10 @@ class _DateConcept(_Concept):
         try:
             return datetime.strptime(date_string.strip(), py_format).date()
         except ValueError as e:
+            # The error of `strptime` gives the string: it is chained, not quoted
             raise ValueError(
-                f"Failed to parse date string '{date_string}' with "
-                f"format '{self._date_format_in_prompt}': {e}"
+                f"Failed to parse a date string of concept `{self.name}` with "
+                f"format '{self._date_format_in_prompt}'"
             ) from e
 
 
@@ -959,27 +987,44 @@ class _LabelConcept(_Concept):
             "Classification mode: 'multi_class' for a single selected label, or 'multi_label' for multiple labels."
         ),
     )
+    decision_threshold: StrictFloat | None = Field(
+        default=None,
+        gt=0,
+        le=1,
+        description=(
+            "Lowest probability with which a decision model selects a label of this "
+            "concept (0 < threshold <= 1). Can be set for the 'multi_label' "
+            "classification type only: with 'multi_class', the most probable label is "
+            "always selected. Defaults to None, in which case the `decision_threshold` "
+            "of the decision model applies. Ignored when the concept is extracted "
+            "by an LLM."
+        ),
+    )
 
-    _extracted_items: list[_LabelItem] = PrivateAttr(default_factory=list)
+    _extracted_items: list[_LabelItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
 
-    @_post_init_method
-    def _post_init(self, __context: Any):
+    @model_validator(mode="after")
+    def _validate_decision_threshold_applicable(self) -> Self:
         """
-        Post-initialization method that provides guidance for multi-class classification.
+        Validates that a decision threshold is set only for the classification type
+        that it applies to: with the "multi_class" classification type, the most
+        probable label is selected, whatever its probability is.
 
-        :param __context: Pydantic context (unused).
-        :type __context: Any
+        :return: The validated instance.
+        :rtype: Self
+        :raises ValueError: If a decision threshold is set for the "multi_class"
+            classification type.
         """
-        if self.classification_type == "multi_class":
-            logger.info(
-                f"For multi-class classification in concept '{self.name}', you should consider including "
-                f"a general 'other' (or 'N/A', 'misc', etc.) label to handle cases where none "
-                f"of the specific labels apply, unless you already have such a label, your labels are "
-                f"broad enough to cover all cases, or you know that the classified content always falls "
-                f"under one of the predefined labels without edge cases. Multi-class classification "
-                f"always returns a label, so having a catch-all option ensures appropriate classification "
-                f"when no specific label fits the content."
+        if (
+            self.decision_threshold is not None
+            and self.classification_type == "multi_class"
+        ):
+            raise ValueError(
+                "`decision_threshold` can be set only for the `multi_label` "
+                "classification type: with `multi_class`, the most probable label "
+                "is always selected."
             )
+        return self
 
     @field_validator("labels")
     @classmethod
@@ -993,7 +1038,7 @@ class _LabelConcept(_Concept):
         :rtype: list[str]
         :raises ValueError: If labels are not unique (case-insensitive).
         """
-        if len(set(label.lower() for label in labels)) < len(labels):
+        if len({label.lower() for label in labels}) < len(labels):
             raise ValueError("All labels must be unique (case-insensitive).")
         return labels
 
@@ -1038,7 +1083,7 @@ class _LabelConcept(_Concept):
         return self._extracted_items
 
     @extracted_items.setter
-    def extracted_items(self, value: list[_LabelItem]) -> None:
+    def extracted_items(self, value: list[_LabelItem]) -> None:  # ty: ignore[incompatible-property-override]  # narrowed to the item class
         """
         Validates that all label values are from the predefined set and conform
         to classification type constraints, in addition to the validation
@@ -1058,14 +1103,16 @@ class _LabelConcept(_Concept):
         # Then, call the parent class setter for final validation and assignment
         # Need to call parent setter explicitly after custom validation -
         # .fset() pattern required when overriding property setter
-        super(_LabelConcept, type(self)).extracted_items.fset(self, value)  # type: ignore[attr-defined]
+        super(_LabelConcept, type(self)).extracted_items.fset(self, value)  # type: ignore[attr-defined]  # ty: ignore[invalid-argument-type]
 
     def _validate_label_values(self, labels_list: list[str]) -> None:
         """
         Validates label values against concept-specific business logic.
 
         Checks that all labels are from the predefined set and enforces
-        classification type constraints.
+        classification type constraints. The messages of the errors do not give
+        the labels that are checked, which can be an output of a model, as
+        the errors on such output are logged.
 
         :param labels_list: List of label strings to validate.
         :type labels_list: list[str]
@@ -1076,14 +1123,16 @@ class _LabelConcept(_Concept):
         invalid_labels = [label for label in labels_list if label not in self.labels]
         if invalid_labels:
             raise ValueError(
-                f"Invalid labels found for concept `{self.__class__.__name__}`: "
-                f"{invalid_labels}. Must be from predefined labels: {self.labels}"
+                f"Invalid labels for concept `{self.name}`: {len(invalid_labels)} "
+                f"of {len(labels_list)} labels are not among the predefined "
+                f"labels {self.labels}"
             )
 
         # Validate classification type constraints
         if self.classification_type == "multi_class" and len(labels_list) > 1:
             raise ValueError(
-                f"Multi-class classification allows only one label, got {len(labels_list)}: {labels_list}"
+                f"Multi-class classification of concept `{self.name}` allows "
+                f"only one label, got {len(labels_list)}"
             )
 
     def _process_item_value(self, value: dict[str, list[str]]) -> list[str]:

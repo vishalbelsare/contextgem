@@ -2,55 +2,56 @@
 
 import os
 
-from contextgem import Aspect, Document, DocumentLLM, DocumentLLMGroup, StringConcept
+from contextgem import Aspect, Document, DocumentLLM, DocumentModelGroup, StringConcept
 
 
 # Define LLMs
+
+# LLM without a role - extracts the aspects/concepts that have no `model_role`
 base_llm = DocumentLLM(
-    model="openai/gpt-4o-mini",
+    model="openai/gpt-6-luna",
     api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
-    role="extractor_text",  # default
 )
 
 # Optional - attach a fallback LLM
 base_llm_fallback = DocumentLLM(
-    model="openai/gpt-3-5-turbo",
+    model="openai/gpt-5.6-luna",
     api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
-    role="extractor_text",  # must have the same role as the parent LLM
-    is_fallback=True,
+    is_fallback=True,  # must have the same role as the primary LLM (here: no role)
 )
-base_llm.fallback_llm = base_llm_fallback
+base_llm.fallback_models = [base_llm_fallback]
 
+# LLM with a role - extracts the aspects/concepts with the same `model_role`
 advanced_llm = DocumentLLM(
-    model="openai/gpt-4o",  # can be a larger model (reasoning or non-reasoning)
+    model="openai/gpt-6.1-sol",
     api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
-    role="reasoner_text",
+    role="reasoner",  # a label of your choice
 )
 
 # You can organize LLMs in a group to use them in a pipeline
-llm_group = DocumentLLMGroup(
-    llms=[base_llm, advanced_llm],
+model_group = DocumentModelGroup(
+    models=[base_llm, advanced_llm],
 )
 
-# Assign the existing LLMs to aspects/concepts
+# Route aspects/concepts to the LLMs in the group
 document = Document(
     raw_text="document_text",
     aspects=[
         Aspect(
             name="aspect_name",
             description="aspect_description",
-            llm_role="extractor_text",
+            # no `model_role` - extracted by the LLM without a role
             concepts=[
                 StringConcept(
                     name="concept_name",
                     description="concept_description",
-                    llm_role="reasoner_text",
+                    model_role="reasoner",  # extracted by the LLM with the "reasoner" role
                 )
             ],
         )
     ],
 )
 
-# Then use the LLM group to extract all information from the document
+# Then use the model group to extract all information from the document
 # This will use different LLMs for different aspects/concepts under the hood
-# document = llm_group.extract_all(document)
+# document = model_group.extract_all(document)

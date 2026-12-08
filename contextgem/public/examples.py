@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module for handling example data in document processing.
@@ -44,6 +29,13 @@ class StringExample(_StringExample):
 
     :ivar content: A non-empty string that holds the text content of the example.
     :vartype content: str
+    :ivar custom_data: A dictionary for data of your own about the example. Must be
+        JSON-serializable. Not sent to the models, and kept when the example is
+        serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the example, a ULID assigned when the example is
+        created. Read-only. Kept when the example is serialized or cloned.
+    :vartype unique_id: str
 
     Note:
         Examples are optional and can be used to guide LLM extraction tasks. They serve as reference
@@ -54,9 +46,10 @@ class StringExample(_StringExample):
         .. literalinclude:: ../../../dev/usage_examples/docstrings/examples/def_example_string.py
             :language: python
             :caption: String example definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/examples/index.html.md
+    """
 
 
 @_expose_in_registry(additional_key=_JsonObjectExample)
@@ -67,6 +60,13 @@ class JsonObjectExample(_JsonObjectExample):
     :ivar content: A JSON-serializable dict with the minimum length of 1 that holds
         the content of the example.
     :vartype content: dict[str, Any]
+    :ivar custom_data: A dictionary for data of your own about the example. Must be
+        JSON-serializable. Not sent to the models, and kept when the example is
+        serialized or cloned. Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the example, a ULID assigned when the example is
+        created. Read-only. Kept when the example is serialized or cloned.
+    :vartype unique_id: str
 
     Note:
         Examples are optional and can be used to guide LLM extraction tasks. They serve as reference
@@ -77,6 +77,7 @@ class JsonObjectExample(_JsonObjectExample):
         .. literalinclude:: ../../../dev/usage_examples/docstrings/examples/def_example_json_object.py
             :language: python
             :caption: JSON object example definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/examples/index.html.md
+    """

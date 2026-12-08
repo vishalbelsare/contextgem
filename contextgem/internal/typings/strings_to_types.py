@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module for deserializing type annotations from string representations.
@@ -27,6 +12,8 @@ conversion between type annotations and their string representations.
 
 from __future__ import annotations
 
+from functools import reduce
+from types import GenericAlias
 from typing import Any, Literal, Union
 
 from contextgem.internal.typings.types_to_strings import PRIMITIVE_TYPES_STRING_MAP
@@ -126,7 +113,8 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
         i += 1  # skip ']'
 
         if ident.lower() == "list":
-            return list[inner_type], i
+            # list[inner_type], of a type parsed at runtime
+            return GenericAlias(list, (inner_type,)), i
         else:  # list_instance
             return [inner_type], i  # Return as list instance format
 
@@ -146,7 +134,8 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 f"Expected ']' after dict value type at position {i} in {s!r}"
             )
         i += 1  # skip ']'
-        return dict[key_type, value_type], i
+        # dict[key_type, value_type], of types parsed at runtime
+        return GenericAlias(dict, (key_type, value_type)), i
 
     elif ident.lower() == "union":
         # union[<type1>, <type2>, ...]
@@ -170,12 +159,10 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
             return types_list[0], i
         # Otherwise, build a Union.
         if len(types_list) == 2:
-            return Union[types_list[0], types_list[1]], i  # noqa: UP007
+            return Union[types_list[0], types_list[1]], i  # noqa: UP007  # ty: ignore[invalid-type-form]
         else:
-            # For more than two types, unpack them as arguments.
-            args = (types_list[0], types_list[1]) + tuple(types_list[2:])
-            # Type checker doesn't recognize Union.__getitem__ method, which works at runtime
-            union_type = Union.__getitem__(args)  # type: ignore
+            # For more than two types, build a union using the | operator.
+            union_type = reduce(lambda a, b: a | b, types_list)
             return union_type, i
 
     elif ident.lower() == "optional":
@@ -197,9 +184,7 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 i = _skip_whitespace(s, i)
 
             # Create union from the collected types
-            args = tuple(union_types)
-            # Type checker doesn't recognize Union.__getitem__ method, which works at runtime
-            inner_type = Union.__getitem__(args)  # type: ignore
+            inner_type = reduce(lambda a, b: a | b, union_types)
 
         i = _skip_whitespace(s, i)
         if i >= len(s) or s[i] != "]":
@@ -207,7 +192,7 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 f"Expected ']' after optional type at position {i} in {s!r}"
             )
         i += 1  # skip ']'
-        return Union[inner_type, type(None)], i  # noqa: UP007
+        return Union[inner_type, type(None)], i  # noqa: UP007  # ty: ignore[invalid-type-form]
 
     elif ident.lower() == "literal":
         # literal[<value1>, <value2>, ...]
@@ -217,23 +202,34 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
 
             # Parse the literal value (string or other)
             if i < len(s) and s[i] == '"':
-                # Parse string literal
-                i += 1  # skip opening quote
+                # Parse a double-quoted string literal, honoring backslash escapes.
+                # A backslash escapes the next character (so `\\` -> `\` and
+                # `\"` -> `"`); only an unescaped `"` terminates the literal. This
+                # is the inverse of `_serialize_literal_value`, which escapes `\`
+                # and `"` when emitting a string literal value.
                 start = i
-                # Find the closing quote, accounting for escaped quotes
+                i += 1  # skip opening quote
+                chars: list[str] = []
+                terminated = False
                 while i < len(s):
-                    if s[i] == '"' and (i == 0 or s[i - 1] != "\\"):
+                    ch = s[i]
+                    if ch == "\\" and i + 1 < len(s):
+                        # Consume the backslash and take the next character literally
+                        chars.append(s[i + 1])
+                        i += 2
+                        continue
+                    if ch == '"':
+                        terminated = True
                         break
+                    chars.append(ch)
                     i += 1
 
-                if i >= len(s):
+                if not terminated:
                     raise ValueError(
                         f"Unterminated string literal in literal type at position {start} in {s!r}"
                     )
 
-                # Get the string value and unescape quotes
-                string_value = s[start:i].replace('\\"', '"')
-                values.append(string_value)
+                values.append("".join(chars))
                 i += 1  # skip closing quote
 
             else:
@@ -291,7 +287,7 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
         # Create Literal type with the values
         if values:
             # Type checker doesn't recognize Literal.__getitem__ method, which works at runtime
-            return Literal.__getitem__(tuple(values)), i  # type: ignore
+            return Literal.__getitem__(tuple(values)), i
         else:
             raise ValueError(f"Empty literal type at position {i} in {s!r}")
 

@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module defining the base classes for Aspect class.
@@ -23,18 +8,18 @@ Module defining the base classes for Aspect class.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Self, cast
 
 from pydantic import (
     BeforeValidator,
     Field,
     PrivateAttr,
     StrictBool,
+    StrictFloat,
     StrictInt,
     field_validator,
     model_validator,
 )
-from typing_extensions import Self
 
 from contextgem.internal.base.attrs import (
     _AssignedInstancesProcessor,
@@ -45,8 +30,8 @@ from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.decorators import _disable_direct_initialization
 from contextgem.internal.items import _StringItem
-from contextgem.internal.typings.aliases import (
-    LLMRoleAspect,
+from contextgem.internal.typings.types import (
+    ModelRole,
     NonEmptyStr,
     ReferenceDepth,
 )
@@ -88,14 +73,16 @@ class _Aspect(
         default_factory=list,
         description=(
             "Concepts associated with this aspect. Must be unique by name and description. "
-            "Concepts with vision LLM roles are not allowed."
+            "Only concepts with 'text' modality are allowed."
         ),
     )  # using Sequence field with list validator for type checking
-    llm_role: LLMRoleAspect = Field(
-        default="extractor_text",
+    model_role: ModelRole | None = Field(
+        default=None,
         description=(
-            "LLM role used for aspect extraction. Valid values: 'extractor_text' or "
-            "'reasoner_text'."
+            "Role label of the model that extracts this aspect when a DocumentModelGroup "
+            "is used: the aspect is routed to the model in the group with the same `role`. "
+            "Defaults to None, which routes to the model without a role. "
+            "Ignored by a standalone model, which extracts every aspect it is given."
         ),
     )
     reference_depth: ReferenceDepth = Field(
@@ -105,12 +92,31 @@ class _Aspect(
             "Affects the structure of extracted_items."
         ),
     )
+    decision_threshold: StrictFloat | None = Field(
+        default=None,
+        gt=0,
+        le=1,
+        description=(
+            "Lowest probability with which a decision model takes a paragraph, or "
+            "a sentence of such a paragraph if the reference depth is 'sentences', as "
+            "belonging to this aspect (0 < threshold <= 1). Defaults to None, in which "
+            "case the `decision_threshold` of the decision model applies. Not passed on "
+            "to the sub-aspects. Ignored when the aspect is extracted by an LLM."
+        ),
+    )
 
-    _extracted_items: list[_StringItem] = PrivateAttr(default_factory=list)
+    _extracted_items: list[_StringItem] = PrivateAttr(default_factory=list)  # ty: ignore[incompatible-attribute-override]  # narrowed to the item class
     _reference_paragraphs: list[_Paragraph] = PrivateAttr(default_factory=list)
     _reference_sentences: list[_Sentence] = PrivateAttr(default_factory=list)
     _nesting_level: StrictInt = PrivateAttr(default=0)
     _is_processed: StrictBool = PrivateAttr(default=False)
+    # The paragraphs and the sentences that a fallback decision model refused to
+    # answer on, by their unique IDs, when it extracted a copy of the aspect from
+    # what the decision model that it is a fallback model of refused to answer on
+    # itself: passed back to that model, which asks its next fallback model about
+    # them. Set only on such a copy, i.e. empty on any other aspect.
+    _refused_paragraph_ids: set[str] = PrivateAttr(default_factory=set)
+    _refused_sentence_ids: set[str] = PrivateAttr(default_factory=set)
 
     def __setattr__(self, name: str, value: Any) -> None:
         """
@@ -121,16 +127,28 @@ class _Aspect(
         :type name: str
         :param value: The value to assign to the attribute
         :type value: Any
+        :return: None
+        :rtype: None
         """
 
         if name == "aspects":
-            field_validator = _Aspect.__pydantic_validator__.validate_assignment
-            # Safe cast: Pydantic validator returns validated instance, we know it's an Aspect
-            # since we're validating the "aspects" field of an Aspect object
-            validated_instance = cast(_Aspect, field_validator(self, "aspects", value))
-            aspects = validated_instance.aspects
-            self._validate_and_process_sub_aspects(aspects)
-            super().__setattr__(name, aspects)
+            # The sub-aspects are validated here, without the attribute setter of
+            # the base class, i.e. the fields are to be restored here as well
+            # if the sub-aspects are rejected
+            fields_snapshot = self._get_fields_snapshot()
+            try:
+                field_validator = _Aspect.__pydantic_validator__.validate_assignment
+                # Safe cast: Pydantic validator returns validated instance, we know it's an Aspect
+                # since we're validating the "aspects" field of an Aspect object
+                validated_instance = cast(
+                    _Aspect, field_validator(self, "aspects", value)
+                )
+                aspects = validated_instance.aspects
+                self._validate_and_process_sub_aspects(aspects)  # ty: ignore[invalid-argument-type]
+                super().__setattr__(name, aspects)
+            except Exception:
+                self._restore_fields(fields_snapshot)
+                raise
         else:
             super().__setattr__(name, value)
 
@@ -154,16 +172,16 @@ class _Aspect(
         :type concepts: list[_Concept]
         :raises ValueError: If multiple concepts have the same name.
         :raises ValueError: If multiple concepts have the same description.
-        :raises ValueError: If any concept has an LLM role ending with '_vision'.
+        :raises ValueError: If any concept has a modality other than 'text'.
         :return: The validated list of '_Concept' instances.
         :rtype: list[_Concept]
         """
 
-        if concepts and any(i.llm_role.endswith("_vision") for i in concepts):
+        if any(i.modality != "text" for i in concepts):
             # Validate for Aspect-specific constraints.
             raise ValueError(
-                "Aspect concepts extraction using vision LLMs is not supported. "
-                "Vision LLMs can be used only for document concept extraction."
+                "Aspect-level concepts are extracted from text only. Concepts with "
+                "`image` or `multimodal` modality can be extracted only at the document level."
             )
         return concepts
 
@@ -212,7 +230,70 @@ class _Aspect(
 
             # Recursively process sub-aspects of this aspect
             if aspect.aspects:
-                aspect._validate_and_process_sub_aspects(aspect.aspects)
+                aspect._validate_and_process_sub_aspects(aspect.aspects)  # ty: ignore[invalid-argument-type]
+
+    def _reset_nesting_levels(self, level: int = 0) -> None:
+        """
+        Recursively (re)assigns nesting levels, treating this aspect as residing
+        at ``level`` and its sub-aspects at the subsequent levels.
+
+        ``_nesting_level`` is assigned relative to the parent when an aspect is
+        attached as a sub-aspect, and is never otherwise reset. When an aspect
+        that was previously used as a sub-aspect (nesting level > 0) is reused as
+        a top-level aspect (e.g. attached to a ``Document``), its stale level
+        must be normalized so that nesting-level validation and sub-aspect
+        extraction behave correctly. Top-level containers call this with
+        ``level=0``.
+
+        :param level: The nesting level to assign to this aspect.
+        :type level: int
+        :return: None
+        :rtype: None
+        """
+        self._nesting_level = level
+        for sub_aspect in self.aspects:
+            sub_aspect._reset_nesting_levels(level + 1)
+
+    def _add_references_of_extracted_items(self) -> None:
+        """
+        Adds the references of the extracted items of the aspect to the references
+        of the aspect itself: the reference paragraphs of the items, and, for
+        an aspect with the "sentences" reference depth, their reference sentences,
+        i.e. the extracted sentences, and not all the sentences of the reference
+        paragraphs. A sentence is added also when its paragraph is a reference
+        paragraph already, e.g. that of another sentence extracted from it.
+
+        The references that the aspect already has are kept, and those of the items
+        follow them in the order of the items. The items may have overlapping
+        references: a paragraph or a sentence becomes a reference of the aspect
+        once. It is told from the others by its unique ID, as it is when
+        the references are assigned, and not by equality: a copy with the same
+        unique ID and other content, e.g. one without the sentences of
+        the original, is not equal to the original, while it is the same reference.
+        Each list is assigned when it is complete, so that it is validated before
+        the references of the aspect are changed.
+
+        :return: None
+        :rtype: None
+        """
+        with_sentences = self.reference_depth == "sentences"
+        reference_paragraphs = list(self.reference_paragraphs)
+        reference_sentences = list(self.reference_sentences)
+        paragraph_ids = {paragraph.unique_id for paragraph in reference_paragraphs}
+        sentence_ids = {sentence.unique_id for sentence in reference_sentences}
+        for extracted_item in self.extracted_items:
+            for paragraph in extracted_item.reference_paragraphs:
+                if paragraph.unique_id not in paragraph_ids:
+                    paragraph_ids.add(paragraph.unique_id)
+                    reference_paragraphs.append(paragraph)
+            if with_sentences:
+                for sentence in extracted_item.reference_sentences:
+                    if sentence.unique_id not in sentence_ids:
+                        sentence_ids.add(sentence.unique_id)
+                        reference_sentences.append(sentence)
+        self.reference_paragraphs = reference_paragraphs
+        if with_sentences:
+            self.reference_sentences = reference_sentences
 
     @model_validator(mode="after")
     def _validate_aspect_post(self) -> Self:

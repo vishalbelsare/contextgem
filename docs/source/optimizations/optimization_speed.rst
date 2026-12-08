@@ -1,33 +1,18 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:description: ContextGem: Optimizing for Speed
+.. meta::
+   :description: How to speed up extraction: concurrency, smaller models, decision models for closed questions, a fallback model, default parameters, and sparing use of justifications and sentence-level references.
 
 Optimizing for Speed
 =====================
 
 For large-scale processing or time-sensitive applications, optimize your pipeline for speed:
 
-- **🚀 Enable and Configure Concurrency**: Process multiple extractions concurrently. Adjust the async limiter to adapt to your LLM API setup.
+- **🚀 Enable and Configure Concurrency**: Process multiple extractions concurrently. Adjust the async limiter to adapt to your model API setup.
 - **📦 Use Smaller Models**: Select smaller/distilled LLMs that perform faster. (See :doc:`optimization_choosing_llm` for guidance on choosing the right model.)
-- **🔄 Use a Fallback LLM**: Configure a fallback LLM to retry extractions that failed due to rate limits.
-- **⚙️ Use Default Parameters**: All the extractions will be processed in as few LLM calls as possible.
+- **⚖️ Consider a Decision Model for Closed Questions**: Boolean, label and rating concepts, as well as aspects, can be extracted with a decision model, which generates no text. For aspects, it sends a request for each paragraph: pass ``use_concurrency=True``, set ``max_items_per_call`` to the number of the aspects or concepts, so that each text is sent once, and set the ``async_limiter`` of the model to the rate limits of your provider account. A sentence-level reference depth adds a request for each sentence of the paragraphs that belong to the aspect. (See :ref:`decision-models-aspects-label`.)
+- **🔄 Use a Fallback Model**: Configure a fallback model to retry extractions that failed due to rate limits.
+- **⚙️ Use Default Parameters**: Without concurrency, all the extractions are processed in as few model calls as possible. With concurrency enabled, each aspect/concept is processed in a call of its own by default.
 - **📉 Enable Justifications Only When Necessary**: Do not use justifications for simple aspects or concepts. This will reduce the number of tokens generated.
-- **⚠️ Use Sentence-Level Reference Depth Sparingly**: Only use sentence-level reference depth for aspects or concepts when absolutely necessary, as it requires loading a SaT model and running sentence segmentation on text, which can be slow for long documents.
+- **⚠️ Use Sentence-Level Reference Depth Sparingly**: Only use sentence-level reference depth for aspects or concepts when absolutely necessary, as it requires loading a SaT model and running sentence segmentation on text, which can be slow for long documents. The model is loaded once, for the first document that needs it, and kept loaded for the documents that follow. (See :ref:`sat-models-memory`.)
 
 
 .. literalinclude:: ../../../dev/usage_examples/docs/optimizations/optimization_speed.py

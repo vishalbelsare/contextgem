@@ -1,0 +1,204 @@
+interactions:
+- request:
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      are a helpful assistant."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"What''s
+      the invoice total for the items [{''qty'':2.0,''price'':3.5},{''qty'':1.0,''price'':3.0}]?"}]}],"stream":false,"tools":[{"name":"compute_invoice_total","parameters":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"qty":{"type":"number"},"price":{"type":"number"}},"required":["price","qty"]},"description":"List
+      of invoice items with quantity and price"}},"required":["items"]},"strict":null,"type":"function","description":"Compute
+      invoice total as sum(qty*price) over items."}]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '735'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/61Wy5KrOAzd5ysoVjNTuV1AHpC7ne38we0uSoBIPA2Y9qP7prr495FtIEBIz6Mm
+        ixTo2LKkcyTzufE8H/IcpUxbwc8Caul/9xpdVVsDZZC/ngXXTUHWEiqJzsyqijVnsn3SKxlauKKg
+        V7/Ad6x4Sy8EdHZxzuu2QoVFCoqWhPHpGO7j3TF0qEC4xwKLoRBcTMMpBb5pbPJr2mIDlboSGDy5
+        xcyE6AuUbRrE5S5JkggigP0RDkFwzIIySCAIi2ifxEWUQLRL8hJ2SXSALIt856KGM96Synmj8KdK
+        TQLkVzLe2BSZhKzC4pYha4Yc0wIVsGpWQ9a0WqVKQCNLLmpQ5Mcs+PHSw1IJnQ/WcVsNP1Ould3L
+        X/EeVJxXaQ7V/LSaF1iZMM+t+nb8VukG/BEQ9vDpcp79ibkaKkchoFvtTjZR2lq4ihitiLOusVHm
+        TP/z2WcKa/nsf/9Bz2/qSk8R8fHst4LlSG+7p0O3HbFwgQXdS2fPc/WmXFJHo30ss1NxiE+7AwbR
+        /nA4ZhiXWRIiQBFjGR9vO92mMn/MfGj4tswX2T7HU3yMMQ8OeXBz0kCN9mziUhOVrHnnFCjVWUF1
+        WyYVKC2HhVbYN1BdW+uj1I1l1PLjW7Sjf8d4C4KsWM0ZJBG45jJaI43jisYJemdcy3Qgy5VrZJNa
+        uG5JsJBfMH3F60NMUNhNrwU/2l8c6dSKkjezxu57wCwzlCgtSIguXR9L0rOFaiyYrge7UZqxUqWa
+        AsRQHl/qugYxBDV2j4QS1ZUyMRGVDGcdL1G8WxLYMF9K0JVy8T6iggAucFpTUmlr1K+tOezL2WfW
+        p+qac3yfsGnXORL7VN5RZFwyS86Q/ZiQo/VixGPrphX3b4CWsyFjZ056xmZ6cD8yhrYPtmvAZNYM
+        G0d/91v7dCdID3Sj8+W0CdaR//1c22DLBUOlPzBLJYLIL9MCNbpO7V0g1WTLjAF5P7wKlLlg7aD7
+        312je32jezYOD6RHQv2FBtZvdlD96nFi27OD7ulfT4u+cpKaroaJsPtbk+5bUq1Y1JJaldRKkp/b
+        TZVNFAvjfWJ/MKk8Xo6J2V3eB1MX700DdZm6etSans3P3859rR/xVVQj7gR/D01aiYjL3MfB/Ndt
+        7x2+2fb6b+42f+PeN+phAotRJSu5PIhpYX258z1E11+umy8iGdeCEDBzfUthsuVR2D1rm5WYHkTT
+        TS40SlZNv+9Wr7LlLaZ4m1b8TKrIxoa3xtZeWKfEGQRtH746bp9OFltOwvnQC8Nou/knQ893V9qH
+        oBqsDa97eH2CKVWlYXR5MMMI3AX1V2PMnlM8mmPL4brfrQFr6Y238iPXi/kZHg7jINRyfp3StIEC
+        lJlEn92m+wv9HZ0x/wsAAA==
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '1865'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      are a helpful assistant."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"What''s
+      the invoice total for the items [{''qty'':2.0,''price'':3.5},{''qty'':1.0,''price'':3.0}]?"}]},{"type":"function_call","call_id":"call_fb9d57935e024556be7fb81eaad7ef76","name":"compute_invoice_total","arguments":"{\"items\":[{\"qty\":2.0,\"price\":3.5},{\"qty\":1.0,\"price\":3.0}]}"},{"type":"function_call_output","call_id":"call_fb9d57935e024556be7fb81eaad7ef76","output":[{"type":"input_text","text":"10.0"}]}],"stream":false,"tools":[{"name":"compute_invoice_total","parameters":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"qty":{"type":"number"},"price":{"type":"number"}},"required":["price","qty"]},"description":"List
+      of invoice items with quantity and price"}},"required":["items"]},"strict":null,"type":"function","description":"Compute
+      invoice total as sum(qty*price) over items."}]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      authorization:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-length:
+      - '1054'
+      content-type:
+      - application/json
+      host:
+      - DUMMY
+      user-agent:
+      - litellm/1.110.3
+    method: POST
+    uri: https://api.openai.com/v1/responses
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAA/61WyY7jNhC9+ysEYQ6J0TOQvDvXXHPMLRgQlFSyOU2Rai7uMRr+9xQpidqsHiCI
+        T1Y9sljLq0d+rKIopnkOWpNayYuilY7/iITl/MVBGc1fL0paUaC1pFxDY2acM3FB2wd+oqGmd1D4
+        GRdwAy5r/EDg4Rfnsqo5GCgINbgkPZ4P6e64PewaVAGdYxuPgVJSDcMpFbxZEPmd1CAoN3cEk2+J
+        x5gLMVaga5IkKT2lh3O+zzaHvNwmySFLyuREN2m+SU7HYnOG7HwodmWWJuf9LsnixkVFL9AnlUth
+        4KchLgH0q5kUPkWmacah6DNkosuRFGAo46MaMlFbQ4yiQpdSVdSgH7fgn+8trI2yeWcN2yr6k0hr
+        /F75CnPQSMlJTvn4tEoWwF2Yl9p8PXzlVtA4AMofPlwusx+Qm65yGAI0q5uTXZS+Fk1FupqIHhiC
+        fgEVQppJjgHk8oIsy54grtAuir+vEDFxkyyHyKAjHjEdrddfUmxzsl5/i8e77rXrV9zVyTkJ+KP9
+        Fw5qKVLpyzJDtvttmjuGnPLNJilP+e6wLw/ZkYaD4/pKtT+1ZMhBgm19R7oHWEnuUYqE0YZirQKE
+        n8a65PuZ6MEulwqZ5mi46nJoaFJTha0GPm47MqeZSEdQHAx4MhgI3Zi0mnQdJr4OgQLYkapGltP8
+        CuQV7ouYAtf6dgo2u2vDFJxfLcVIDdrB8VXgGLFVSIYm0RhKHALTJFowW3V2R09ndSUrqOoKE2tb
+        VVR1QYWR07QEc8dMXEQlg5FMaFA3JBAxrBOlklreNGKxCQhIBcOaGqhqNzLWm9O2nG1mbarNRIfv
+        QR97Mj7aVG6gMqmZb06XfUioaevVEd/XzRoZ94DVI2XyQkUuIIYHtzrTaUXy8gwYCFQ/tq2/+dY2
+        3QHSAo/gfCpRyXPkfz/Xi8N0QVfpd8iIBqry67BAwlbEXyDaDLaMOqDnileAzhWrO97/iaSxZipS
+        VEdI1N/ezH1dKzT/HknsdsSQQrrXrFjQCjrmoRPSOiHeSTytnMahq+iA2O1Vi5c0slZNaomjimxF
+        yo/trsouiolxnthfqFaRLENiflf0zsw1erMoY8jbCEcz8vmNZHjxiM+iCnhD+Dk0GCVsXNa8KMa/
+        x8vc4Zsfr//mbvUL97FjD1NQjK6/SS4LMU2s32e+w13W3MirTyIJa6lSdOS6T2GwZSnstmurJzEt
+        RPMYXGWYrBk+CkfbSiv8i2Z6ixlZk8EjIAnG2l9Y51NjULi9e6r07y2PTZVwLHrpsdWQX4le3Fxp
+        7wpr8Ey85vBzBTOGk3RzXdAwBLdJ9ZmM+XOKJR2bimu6fwY8Sy/cykuuJ/qZnvZBCK0eX6eoNrSg
+        xinRx2P1+BdSDdcpNAwAAA==
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - DUMMY
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - DUMMY
+      openai-organization:
+      - DUMMY
+      openai-processing-ms:
+      - '2555'
+      openai-project:
+      - DUMMY
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      set-cookie:
+      - DUMMY
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      x-content-type-options:
+      - nosniff
+      x-ratelimit-limit-requests:
+      - DUMMY
+      x-ratelimit-limit-tokens:
+      - DUMMY
+      x-ratelimit-remaining-requests:
+      - DUMMY
+      x-ratelimit-remaining-tokens:
+      - DUMMY
+      x-ratelimit-reset-requests:
+      - 6ms
+      x-ratelimit-reset-tokens:
+      - 0s
+      x-request-id:
+      - DUMMY
+    status:
+      code: 200
+      message: OK
+version: 1

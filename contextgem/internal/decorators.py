@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module defining internal decorators for the framework.
@@ -22,14 +7,17 @@ Module defining internal decorators for the framework.
 
 from __future__ import annotations
 
-import asyncio
+import inspect
 import timeit
 from collections.abc import Callable
 from functools import wraps
-from typing import Any
+from typing import Any, TypeVar
 
 from contextgem.internal.loggers import logger
-from contextgem.internal.registry import _expose_in_registry as _expose_in_registry
+from contextgem.internal.registry import _expose_in_registry as _expose_in_registry  # noqa: PLC0414 - explicit re-export
+
+
+_TClass = TypeVar("_TClass", bound=type)
 
 
 def _post_init_method(func: Callable[[Any, Any], None]) -> Callable[[Any, Any], None]:
@@ -47,7 +35,7 @@ def _post_init_method(func: Callable[[Any, Any], None]) -> Callable[[Any, Any], 
     :rtype: Callable[[Any, Any], None]
     """
     # Dynamically mark function as a post-init method for MRO collection
-    func.__post_init__ = True  # type: ignore[attr-defined]
+    func.__post_init__ = True  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     return func
 
 
@@ -81,7 +69,7 @@ def _timer_decorator(
                 f"Process `{process_name}` finished in {elapsed_time} seconds."
             )
 
-        if asyncio.iscoroutinefunction(func):
+        if inspect.iscoroutinefunction(func):
             # Async wrapper
             @wraps(func)
             async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -120,7 +108,7 @@ def _timer_decorator(
     return outer_wrapper
 
 
-def _disable_direct_initialization(cls: type) -> type:
+def _disable_direct_initialization(cls: _TClass) -> _TClass:
     """
     Class decorator that disables direct instantiation of the decorated class.
 
@@ -179,7 +167,7 @@ def _disable_direct_initialization(cls: type) -> type:
         # Allow normal instantiation for subclasses using the next __new__ in MRO
         # relative to the decorated class. This preserves behaviors of bases such
         # as Pydantic's BaseModel.__new__.
-        base_new = super(cls, inner_cls).__new__
+        base_new = super(cls, inner_cls).__new__  # ty: ignore[invalid-super-argument]
         try:
             return base_new(inner_cls, *args, **kwargs)
         except TypeError:
@@ -187,5 +175,5 @@ def _disable_direct_initialization(cls: type) -> type:
             return base_new(inner_cls)
 
     # Bind as __new__ on the class so the guard triggers only for the exact class
-    cls.__new__ = staticmethod(_guarded_new)
+    cls.__new__ = staticmethod(_guarded_new)  # ty: ignore[invalid-assignment]
     return cls

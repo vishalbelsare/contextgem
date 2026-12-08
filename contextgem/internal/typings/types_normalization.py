@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Utilities for normalizing Python type annotations into consistent forms.
@@ -26,7 +11,9 @@ with JSON serialization requirements.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Union, get_args, get_origin  # noqa: UP035
+from functools import reduce
+from types import UnionType
+from typing import Any, Dict, List, Union, get_args, get_origin  # noqa: UP035
 
 
 def _normalize_type_annotation(tp: Any) -> Any:
@@ -87,43 +74,19 @@ def _normalize_type_annotation(tp: Any) -> Any:
             raise ValueError(
                 f"List type annotation must have exactly one type argument, got {len(args)}: {tp}"
             )
-        return list[_normalize_type_annotation(args[0])]
+        return list[_normalize_type_annotation(args[0])]  # ty: ignore[invalid-type-form]
 
     elif normalized_origin is dict:
         if not args or len(args) != 2:
             return dict
         return dict[
-            _normalize_type_annotation(args[0]), _normalize_type_annotation(args[1])
+            _normalize_type_annotation(args[0]), _normalize_type_annotation(args[1])  # ty: ignore[invalid-type-form]
         ]
 
-    elif origin is Union or origin is Optional:
-        if not args:
-            return Union if origin is Union else Optional
-
-        # Normalize all arguments
+    elif origin is Union or isinstance(tp, UnionType):
+        # `Optional[X]` is `Union[X, None]`, and a union has at least two arguments
         normalized_args = tuple(_normalize_type_annotation(arg) for arg in args)
-        if len(normalized_args) == 0:
-            raise ValueError(
-                f"Union type annotation must have at least one type argument, got {len(args)}: {tp}"
-            )
-
-        # Optional is just Union with NoneType, so standardize to Union
-        if origin is Optional:
-            if type(None) not in normalized_args:
-                normalized_args = normalized_args + (type(None),)
-            if len(normalized_args) == 1:
-                return normalized_args[0]
-            else:
-                return Union[normalized_args]  # noqa: UP007
-
-        # Handle Union
-        if len(normalized_args) == 1:
-            return normalized_args[0]
-        if len(normalized_args) == 2:
-            return Union[normalized_args[0], normalized_args[1]]  # noqa: UP007
-        # For more than two types, we need to use __getitem__ with tuple
-        # Type checker doesn't recognize Union.__getitem__ method, which works at runtime
-        return Union.__getitem__(normalized_args)  # type: ignore
+        return reduce(lambda a, b: a | b, normalized_args)
 
     # For other types with origin/args, keep the general structure
     # but normalize the arguments

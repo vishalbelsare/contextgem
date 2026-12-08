@@ -33,13 +33,15 @@ doc.concepts = [
 
 # Define and configure LLM
 llm = DocumentLLM(
-    model="openai/gpt-4o",
+    model="openai/gpt-6.1-sol",
     api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
-    fallback_llm=DocumentLLM(
-        model="openai/gpt-4-turbo",
-        api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
-        is_fallback=True,
-    ),  # configure a fallback LLM
+    fallback_models=[
+        DocumentLLM(
+            model="openai/gpt-5.6-sol",
+            api_key=os.environ.get("CONTEXTGEM_OPENAI_API_KEY"),
+            is_fallback=True,
+        ),
+    ],  # configure one or more fallback LLMs
 )
 
 # Extract data from document with specific configuration options

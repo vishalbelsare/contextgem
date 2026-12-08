@@ -32,17 +32,14 @@ contract_type_concept = LabelConcept(
     classification_type="multi_class",  # only one label can be selected (mutually exclusive labels)
     singular_occurrence=True,  # expect only one classification result
 )
-print(contract_type_concept._format_labels_in_prompt)
 
 # Attach the concept to the document
 doc.add_concepts([contract_type_concept])
 
 # Configure DocumentLLM with your API parameters
 llm = DocumentLLM(
-    model="azure/gpt-4.1-mini",
-    api_key=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_KEY"),
-    api_version=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_VERSION"),
-    api_base=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_BASE"),
+    model="openai/gpt-6-luna",
+    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
 )
 
 # Extract the concept from the document

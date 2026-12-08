@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module defining public utility functions and classes of the framework.
@@ -31,6 +16,7 @@ from PIL import Image as PILImage
 
 from contextgem.internal.base.utils import _JsonObjectClassStruct
 from contextgem.internal.loggers import _configure_logger_from_env
+from contextgem.internal.utils import _release_sat_model
 
 
 if TYPE_CHECKING:
@@ -101,7 +87,10 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
     PNG, and WebP.
 
     :param source: The image source - can be a file path (str or Path), PIL Image object,
-        file-like object (BytesIO, file handle, etc.), or raw bytes data.
+        file-like object (BytesIO, file handle, etc.), or raw bytes data. A PIL Image
+        object is saved in its format, e.g. JPEG for an image opened from a JPEG
+        file, and as PNG if it has none, e.g. an image created in memory with
+        ``PIL.Image.new()``, or the result of an operation on another image.
     :type source: str | Path | PILImage.Image | BinaryIO | bytes
     :return: An Image instance with the appropriate MIME type and base64 data.
     :rtype: Image
@@ -154,12 +143,9 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
     if isinstance(source, PILImage.Image):
         # PIL Image object - we need to use PIL since we don't have original bytes
         pil_image = source
-        image_format = pil_image.format
-        if image_format is None:
-            raise ValueError(
-                "Cannot determine image format from PIL Image object. "
-                "Please save the image with a specific format first."
-            )
+        # An image created in memory, e.g. with `PILImage.new()`, has no format:
+        # it is saved as PNG, which keeps its pixels as they are
+        image_format = pil_image.format or "PNG"
         # For PIL images, we'll need to save to buffer to get bytes
 
     elif isinstance(source, str | Path):
@@ -223,7 +209,7 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         finally:
             buffer.close()
 
-    return Image(mime_type=mime_type, base64_data=base64_data)  # type: ignore[arg-type]
+    return Image(mime_type=mime_type, base64_data=base64_data)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 def reload_logger_settings():
@@ -240,23 +226,65 @@ def reload_logger_settings():
         .. literalinclude:: ../../../dev/usage_examples/docstrings/utils/reload_logger_settings.py
             :language: python
             :caption: Reload logger settings
+
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/utils/index.html.md
     """
     _configure_logger_from_env()
 
 
+def release_sat_model() -> None:
+    """
+    Releases the SaT model that is kept loaded, to free its memory.
+
+    A SaT model splits the text of a document into sentences, e.g. when an aspect
+    or a concept is extracted with references to sentences, and into paragraphs
+    with ``paragraph_segmentation_mode="sat"``. It is loaded when a document first
+    needs it, which takes about a second for the default model, and is kept
+    loaded for the documents that follow, for as long as the process runs.
+    The model used last is kept, which holds a large amount of memory: about
+    a gigabyte for the default model, and more once it has segmented a long
+    document, or several documents at the same time, as it keeps the memory
+    that it used for them. Call this function to free that memory,
+    e.g. in a long-running process that segments no more documents. A document
+    that needs the model then loads it again. A model that a document is being
+    segmented with at the time, e.g. in another thread, is released when
+    the segmentation ends.
+
+    :return: None
+    :rtype: None
+
+    Example:
+        .. literalinclude:: ../../../dev/usage_examples/docstrings/utils/release_sat_model.py
+            :language: python
+            :caption: Release the SaT model
+
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/utils/index.html.md
+    """
+    _release_sat_model()
+
+
 class JsonObjectClassStruct(_JsonObjectClassStruct):
     """
-    A base class that automatically converts class hierarchies to dictionary representations.
+    A base class for the classes of the structure of a JsonObjectConcept that are defined
+    inside a function, in a module with ``from __future__ import annotations``.
 
-    This class enables the use of existing class hierarchies (such as dataclasses or Pydantic models)
-    with nested type hints as a structure definition for JsonObjectConcept. When you need to use
-    typed class hierarchies with JsonObjectConcept, inherit from this class in all parts of your
-    class structure.
+    Classes with type annotations, such as dataclasses or Pydantic models, need no base class
+    to be a structure of a JsonObjectConcept, with their nested classes: their types are read
+    with ``typing.get_type_hints()``, which finds the classes of their module. In a module with
+    postponed annotations, the types are strings, and a class defined inside a function cannot
+    be found by its name. With this base class, a class named by the annotation of another class
+    is found among the subclasses defined in the same function, or in a function that encloses
+    it, as Python finds such names: each class of the structure is to inherit from it. A class
+    is never found by its name alone, i.e. classes of the same name in other modules or
+    functions are not mixed up.
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/utils/json_object_cls_struct.py
             :language: python
             :caption: Using JsonObjectClassStruct for class hierarchies
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/utils/index.html.md
+    """

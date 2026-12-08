@@ -1,21 +1,5 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:image: https://contextgem.dev/_static/docs_preview_image_aspects.png
+.. meta::
+   :description: How to extract aspects, the sections and topics of a document that you define, with sub-aspects, concepts and justifications, and how to read the extracted paragraphs or sentences.
 
 Aspect Extraction
 ===================
@@ -49,10 +33,10 @@ Aspects support nested structures through sub-aspects, allowing you to break dow
 Integration with Concepts
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Aspects can contain :class:`~contextgem.internal.base.concepts._Concept` instances for detailed data extraction within the identified sections, creating a two-stage extraction workflow.
+Aspects can contain concepts (see :doc:`../concepts/supported_concepts`) for detailed data extraction within the identified sections, creating a two-stage extraction workflow.
 
 .. note::
-   See supported concept types in :doc:`../concepts/supported_concepts`. All public concept types inherit from the internal :class:`~contextgem.internal.base.concepts._Concept` base class.
+   See supported concept types in :doc:`../concepts/supported_concepts`.
 
 
 💻 Basic Usage
@@ -66,12 +50,6 @@ Here's how to extract a specific section from a document:
 .. literalinclude:: ../../../dev/usage_examples/docs/aspects/basic_aspect.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/aspects/basic_aspect.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 Aspect with Sub-Aspects
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -79,12 +57,6 @@ Breaking down complex topics into components:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/aspects/aspect_with_sub_aspects.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/aspects/aspect_with_sub_aspects.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 
 ⚙️ Parameters
@@ -113,35 +85,43 @@ When creating an :class:`~contextgem.public.aspects.Aspect`, you can configure t
      - ``[]``
      - *Optional*. List of sub-aspects for hierarchical organization. Limited to one nesting level.
    * - ``concepts``
-     - ``list[_Concept]``
+     - ``list`` of concepts
      - ``[]``
-     - *Optional*. List of concepts associated with the aspect for detailed data extraction within the aspect's scope. See supported concept types in :doc:`../concepts/supported_concepts`.
-   * - ``llm_role``
-     - ``str``
-     - ``"extractor_text"``
-     - The role of the LLM responsible for aspect extraction. Available values: ``"extractor_text"``, ``"reasoner_text"``. For more details, see :ref:`llm-roles-label`. Note that aspects only support text-based extraction. For this reason, aspects cannot have vision LLM roles (i.e. ``llm_role`` parameter value ending with "_vision"). Concepts with vision LLM roles cannot be used within aspects.
+     - *Optional*. List of concepts associated with the aspect for detailed data extraction within the aspect's scope. Aspects are extracted from text, so only concepts with the ``"text"`` modality (the default) can be assigned to an aspect. See supported concept types in :doc:`../concepts/supported_concepts`.
+   * - ``model_role``
+     - ``str | None``
+     - ``None``
+     - The role label of the model that extracts the aspect when a model group is used: the aspect is routed to the model in the group with the same ``role``. With the default ``None``, the aspect is routed to the model without a role. Ignored when a single model is used, as it extracts every aspect it is given. For more details, see :ref:`model-roles-label`.
    * - ``reference_depth``
      - ``str``
      - ``"paragraphs"``
-     - The structural depth of references. Available values: ``"paragraphs"``, ``"sentences"``. Paragraph references are always populated for aspect's extracted items, as aspect's extracted items represent existing text segments. Sentence references are only populated when ``reference_depth="sentences"``.
+     - The unit of text that is extracted. Available values: ``"paragraphs"``, ``"sentences"``. With ``"paragraphs"``, each extracted item is a paragraph of the document, which is referenced in the ``reference_paragraphs`` of the item. With ``"sentences"``, each extracted item is a sentence, which is referenced in ``reference_sentences``, with its paragraph in ``reference_paragraphs``.
    * - ``add_justifications``
      - ``bool``
      - ``False``
-     - Whether the LLM will output justification for each extracted item. Justifications provide valuable insights into why specific text segments were extracted for the aspect, helping you understand the LLM's reasoning, verify extraction accuracy, and debug unexpected results. This is particularly useful when working with complex aspects.
+     - Whether the LLM will output justification for each extracted item. Justifications provide valuable insights into why specific text segments were extracted for the aspect, helping you understand the LLM's reasoning, verify extraction accuracy, and debug unexpected results. This is particularly useful when working with complex aspects. A decision model provides no justifications, and rejects ``True`` with ``ValueError`` before any request is sent (see :ref:`decision-models-supported-label`).
    * - ``justification_depth``
      - ``str``
      - ``"brief"``
-     - The level of detail for justifications. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``.
+     - The level of detail for justifications. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``. Aspects that differ in it, or in another of the extraction parameters, e.g. ``add_references``, are extracted in separate calls, each a request of its own (see :ref:`the extraction methods <llm-extraction-params-label>`).
    * - ``justification_max_sents``
      - ``int``
      - ``2``
      - Maximum number of sentences in a justification.
+   * - ``decision_threshold``
+     - ``float | None``
+     - ``None``
+     - Relevant when the aspect is extracted by a decision model (:class:`~contextgem.public.decision_models.DocumentDecisionModel`): the lowest probability (above 0, up to 1) with which a paragraph is taken as belonging to the aspect, and, with ``reference_depth="sentences"``, a sentence of such a paragraph. With the default ``None``, the ``decision_threshold`` of the decision model applies. Not passed on to the sub-aspects. Ignored when the aspect is extracted by an LLM. See :ref:`decision-models-threshold-label`.
+   * - ``custom_data``
+     - ``dict``
+     - ``{}``
+     - *Optional*. Dictionary for storing any additional data that you want to associate with the aspect. This data must be JSON-serializable. It is not used for extraction.
 
 
 📊 Extracted Items
 --------------------
 
-When an :class:`~contextgem.public.aspects.Aspect` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item is an instance of the ``_StringItem`` class with the following attributes:
+When an :class:`~contextgem.public.aspects.Aspect` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item has the following attributes:
 
 .. list-table::
    :widths: 20 20 60
@@ -152,16 +132,25 @@ When an :class:`~contextgem.public.aspects.Aspect` is extracted, it is populated
      - Description
    * - ``value``
      - str
-     - The extracted text segment representing the aspect
+     - The text of the extracted paragraph, or of the extracted sentence with ``reference_depth="sentences"``
    * - ``justification``
      - str
      - Explanation of why this text segment was identified as relevant to the aspect (only if ``add_justifications=True``)
+   * - ``probabilities``
+     - dict[bool, float]
+     - Probabilities that the paragraph, or the sentence with ``reference_depth="sentences"``, belongs to the aspect (``True``) and that it does not (``False``), e.g. ``{True: 0.91, False: 0.09}`` (only if the aspect is extracted by a decision model, ``None`` otherwise; see :ref:`decision-models-aspects-label`)
    * - ``reference_paragraphs``
      - list[:class:`~contextgem.public.paragraphs.Paragraph`]
      - List of paragraph objects that contain the extracted aspect content (always populated for aspect's extracted items)
    * - ``reference_sentences``
      - list[:class:`~contextgem.public.sentences.Sentence`]
      - List of sentence objects that contain the extracted aspect content (only if ``reference_depth="sentences"``)
+   * - ``reference_page_numbers``
+     - list[int]
+     - Numbers of the pages that the reference paragraphs and sentences are on, e.g. in a document created from a file converted with Docling (see :doc:`../documents/docling`). Empty if the references have no page numbers
+
+.. note::
+   To find the position of a reference paragraph or sentence in the document, e.g. to cite it or to retrieve its surrounding context, see :ref:`locating-paras-and-sents`.
 
 
 🚀 Advanced Usage
@@ -175,12 +164,6 @@ Combining aspect extraction with detailed concept extraction:
 .. literalinclude:: ../../../dev/usage_examples/docs/aspects/aspect_with_concepts.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/aspects/aspect_with_concepts.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 Complex Hierarchical Structure
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -189,38 +172,13 @@ Creating a comprehensive document analysis structure with aspects, sub-aspects a
 .. literalinclude:: ../../../dev/usage_examples/docs/aspects/complex_hierarchy.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/aspects/complex_hierarchy.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 Justifications for Extraction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Justifications provide explanations for why specific text segments were identified as relevant to an aspect. Justifications help users understand the reasoning behind extractions and evaluate their relevance. When enabled, each extracted item includes a generated explanation of why that text segment was considered part of the aspect.
-
-Example:
+With ``add_justifications=True``, each extracted item includes an explanation of why the text segment was considered a part of the aspect:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/aspects/aspect_with_justifications.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/aspects/aspect_with_justifications.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
-.. note::
-   References are always included for aspects. The ``reference_paragraphs`` field is automatically populated in extracted items of aspects, as they represent existing text segments in the document. The ``reference_sentences`` field is only populated when ``reference_depth`` is set to ``"sentences"``. You can access these references as follows:
-   
-   .. code-block:: python
-   
-      # Always available for aspects
-      aspect.extracted_items[0].reference_paragraphs
-      
-      # Only populated if reference_depth="sentences"
-      aspect.extracted_items[0].reference_sentences
 
 
 💡 Best Practices
@@ -245,7 +203,7 @@ Integration Strategy
 
 * **Two-stage extraction**: Use aspects to identify relevant sections first, then apply sub-aspects and/or concepts for detailed data extraction
 * **Scope alignment**: Ensure sub-aspects and/or concepts are relevant to their containing aspects
-* **Reference tracking**: Enable references when you need to trace extracted data back to source locations
+* **Reference tracking**: Extracted items of aspects always reference their paragraphs. For the concepts of an aspect, set ``add_references=True`` to trace the extracted data back to its source
 
 
 🎯 Example Use Cases
@@ -266,7 +224,7 @@ Financial Reports
 
 * **Revenue Sections**: Extract revenue recognition, breakdown by segments, and growth analysis
 * **Compliance Sections**: Identify regulatory compliance statements and audit findings
-* **Key Performance Indicators**: Extract precise numerical metrics like EBITDA margins, debt-to-equity ratios, and year-over-year percentage changes
+* **Key Performance Indicators**: Identify the sections that report metrics like EBITDA margins, debt-to-equity ratios, and year-over-year percentage changes
 
 Technical Documentation
 ~~~~~~~~~~~~~~~~~~~~~~~~

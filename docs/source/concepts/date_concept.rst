@@ -1,21 +1,5 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:image: https://contextgem.dev/_static/docs_preview_image_date_concept.png
+.. meta::
+   :description: How to extract dates written in any format as datetime.date objects with DateConcept.
 
 DateConcept
 =============
@@ -49,12 +33,6 @@ Here's a simple example of how to use :class:`~contextgem.public.concepts.DateCo
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/date_concept/date_concept.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/date_concept/date_concept.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 ⚙️ Parameters
 --------------
@@ -77,10 +55,14 @@ When creating a :class:`~contextgem.public.concepts.DateConcept`, you can specif
      - ``str``
      - (Required)
      - A clear description of what date information to extract, which can include explicit dates to find, implicit dates to infer, or temporal relationships to identify. For date concepts, be specific about the exact date information sought (e.g., *"the contract signing date"* rather than just *"dates in the document"*) to ensure consistent and accurate extractions.
-   * - ``llm_role``
+   * - ``model_role``
+     - ``str | None``
+     - ``None``
+     - The role label of the model that extracts the concept when a model group is used: the concept is routed to the model in the group with the same ``role``. With the default ``None``, the concept is routed to the model without a role. Ignored when a single model is used, as it extracts every concept it is given. For more details, see :ref:`model-roles-label`.
+   * - ``modality``
      - ``str``
-     - ``"extractor_text"``
-     - The role of the LLM responsible for extracting the concept. Available values: ``"extractor_text"``, ``"reasoner_text"``, ``"extractor_vision"``, ``"reasoner_vision"``. For more details, see :ref:`llm-roles-label`.
+     - ``"text"``
+     - The document content the concept is extracted from. Available values: ``"text"``, ``"image"``, ``"multimodal"`` (text and/or images, whichever the document has). ``"image"`` and ``"multimodal"`` are supported for document-level concepts only, and require an LLM that supports vision when the document has images. A concept with ``"image"`` cannot have ``add_references=True``. For more details, see :ref:`concept-modality-label`.
    * - ``add_justifications``
      - ``bool``
      - ``False``
@@ -88,7 +70,7 @@ When creating a :class:`~contextgem.public.concepts.DateConcept`, you can specif
    * - ``justification_depth``
      - ``str``
      - ``"brief"``
-     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``.
+     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``. Concepts that differ in it, or in another of the extraction parameters, e.g. ``add_references``, are extracted in separate calls, each a request of its own (see :ref:`the extraction methods <llm-extraction-params-label>`).
    * - ``justification_max_sents``
      - ``int``
      - ``2``
@@ -104,7 +86,7 @@ When creating a :class:`~contextgem.public.concepts.DateConcept`, you can specif
    * - ``singular_occurrence``
      - ``bool``
      - ``False``
-     - Whether this concept is restricted to having only one extracted item. If ``True``, only a single date will be extracted. For date concepts, this parameter is particularly useful when you want to extract a specific, unique date in the document (e.g., *"publication date"* or *"contract signing date"*) rather than identifying multiple dates throughout the document. Note that with advanced LLMs, this constraint may not be required as they can often infer the appropriate cardinality from the concept's name, description, and type.
+     - Whether this concept has at most one extracted item. If ``True``, at most one date is extracted, and none if there is nothing to extract: an LLM that returns more than one is asked again, as for any other invalid data. For date concepts, this parameter is particularly useful when you want to extract a specific, unique date in the document (e.g., *"publication date"* or *"contract signing date"*) rather than identifying multiple dates throughout the document. Without it, an LLM infers the number of items from the name and the description of the concept.
    * - ``custom_data``
      - ``dict``
      - ``{}``
@@ -122,17 +104,11 @@ You can configure a :class:`~contextgem.public.concepts.DateConcept` to include 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/date_concept/refs_and_justifications.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/date_concept/refs_and_justifications.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 📊 Extracted Items
 --------------------
 
-When a :class:`~contextgem.public.concepts.DateConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item is an instance of the ``_DateItem`` class with the following attributes:
+When a :class:`~contextgem.public.concepts.DateConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item has the following attributes:
 
 .. list-table::
    :widths: 20 20 60
@@ -153,6 +129,12 @@ When a :class:`~contextgem.public.concepts.DateConcept` is extracted, it is popu
    * - ``reference_sentences``
      - list[:class:`~contextgem.public.sentences.Sentence`]
      - List of sentence objects where the date was found or from which it was calculated, derived, or inferred (only if ``add_references=True`` and ``reference_depth="sentences"``)
+   * - ``reference_page_numbers``
+     - list[int]
+     - Numbers of the pages that the reference paragraphs and sentences are on, e.g. in a document created from a file converted with Docling (see :doc:`../documents/docling`) (only if ``add_references=True``). Empty if the references have no page numbers
+
+.. note::
+   To find the position of a reference paragraph or sentence in the document, e.g. to cite it or to retrieve its surrounding context, see :ref:`locating-paras-and-sents`.
 
 
 💡 Best Practices

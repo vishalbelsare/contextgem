@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module defining internal utility functions of the framework.
@@ -24,22 +9,29 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-import functools
 import inspect
 import json
+import math
+import os
+import random
 import re
+import sys
+import threading
 import warnings
+import weakref
 from collections import defaultdict
-from collections.abc import Callable, Coroutine, Generator
-from contextlib import contextmanager
+from collections.abc import Callable, Coroutine, Sequence
+from functools import cache
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, get_args
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args
 
+import langcodes
+import pydantic
 from jinja2 import Environment, Template, nodes
-from wtpsplit_lite import SaT
 
-from contextgem.internal.data_models import _LLMUsage
+from contextgem.internal.data_models import _ModelCall, _ModelUsage
+from contextgem.internal.exceptions import ContextGemWarning
 from contextgem.internal.llm_output_structs.aspect_structs import (
     _get_aspect_extraction_output_struct,
 )
@@ -47,35 +39,148 @@ from contextgem.internal.llm_output_structs.concept_structs import (
     _get_concept_extraction_output_struct,
 )
 from contextgem.internal.loggers import logger
-from contextgem.internal.typings.aliases import (
+from contextgem.internal.suppressions import _suppress_litellm_warnings
+from contextgem.internal.typings.types import (
     AsyncCalsAndKwargs,
     ExtractedInstanceType,
+    ModelRefusal,
     ReferenceDepth,
     SaTModelId,
     StandardSaTModelId,
-    TextMode,
 )
 
 
 if TYPE_CHECKING:
+    from wtpsplit_lite import SaT
+
     from contextgem.internal.base.aspects import _Aspect
     from contextgem.internal.base.concepts import _Concept
     from contextgem.internal.base.paras_and_sents import _Paragraph
 
 
 T = TypeVar("T")
-F = TypeVar("F", bound=Callable[..., Any])
+# An aspect or a concept, i.e. an instance that items are extracted for
+InstanceT = TypeVar("InstanceT", bound="_Aspect | _Concept")
 
 
+# Directories of the code that the checks of an instance run in when it is validated:
+# the framework, and Pydantic, which calls the validators of the framework.
+# A warning issued by such a check is attributed to the first frame outside them.
+_FRAMEWORK_AND_PYDANTIC_DIRS: tuple[str, ...] = tuple(
+    os.path.normcase(os.path.abspath(package_dir)) + os.sep
+    for package_dir in (
+        os.path.dirname(os.path.dirname(__file__)),  # the package of the framework
+        os.path.dirname(pydantic.__file__),
+    )
+)
+# Paths of the code of the standard library that the coroutines of the framework
+# run under: the event loop, and the thread that a sync method runs its event loop
+# in when the calling code runs one already. A warning issued while a model is
+# called, e.g. on its prices, is attributed to the first frame outside them and
+# the directories above, i.e. to the line of the calling code that called
+# the method of the framework, where the thread has such a line.
+_EVENT_LOOP_PATHS: tuple[str, ...] = (
+    *(
+        os.path.normcase(os.path.abspath(os.path.dirname(module_file))) + os.sep
+        for module_file in (asyncio.__file__, concurrent.futures.__file__)
+    ),
+    os.path.normcase(os.path.abspath(threading.__file__)),
+)
+
+# SaT models in use, by their keys (see `_get_sat_model()`): a model is here only
+# while something else holds it, e.g. a segmentation in a thread, or the entry
+# below
+_SAT_MODELS_IN_USE: weakref.WeakValueDictionary[str, SaT] = (
+    weakref.WeakValueDictionary()
+)
+# The SaT model used last, by its key: kept loaded for the documents that follow,
+# until another model is used or `_release_sat_model()` is called. One model at
+# most, as a loaded model holds about a gigabyte of memory
+_KEPT_SAT_MODEL: dict[str, SaT] = {}
+# Lets one thread at a time look up, keep or release the SaT models
+_SAT_MODELS_LOCK = threading.Lock()
+# Lets one thread at a time load a SaT model, by the keys of the models
+_SAT_MODEL_LOADING_LOCKS: dict[str, threading.Lock] = {}
+# Number of texts that a SaT model splits into sentences in one batch (see
+# `_split_into_sentences()`): in batches of 16 rather than of the 32 of
+# wtpsplit-lite, the paragraphs of the long documents measured took about a tenth
+# less time, with the same sentences
+_SAT_BATCH_SIZE = 16
+
+# HTTP status codes of model API errors that are worth retrying, in addition to
+# server errors (5xx): request timeout, conflict (lock timeout), rate limit.
+_MODEL_API_RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({408, 409, 429})
+
+# Bounds (in seconds) of the exponential backoff between the retries
+# of a failed model API request.
+_MODEL_API_RETRY_BACKOFF_BASE = 1.0
+_MODEL_API_RETRY_BACKOFF_MAX = 10.0
+
+# Name of the attribute set on an exception raised by a failed model API request,
+# holding the number of retries attempted for that request.
+_MODEL_API_RETRIES_ATTEMPTED_ATTR = "_contextgem_retries_attempted"
+
+
+# Pre-compiled patterns for hot-path text cleaning and LLM-output parsing.
+_RE_CONTROL_CHARS_PRESERVE_NEWLINES = re.compile(
+    r"[\x00-\x09\x0B-\x1F\x7F-\x9F\u200B-\u200F\u2028-\u202F\uFEFF]"
+)
+_RE_CONTROL_CHARS_ALL = re.compile(
+    r"[\x00-\x1F\x7F-\x9F\u200B-\u200F\u2028-\u202F\uFEFF]"
+)
+# The control characters above that are not whitespace, e.g. zero-width ones.
+_RE_NON_WHITESPACE_CONTROL_CHARS = re.compile(
+    r"[\x00-\x08\x0E-\x1B\x7F-\x84\x86-\x9F\u200B-\u200F\u202A-\u202E\uFEFF]"
+)
+# The other control characters above, i.e. whitespace such as the tab, the line
+# feed and the form feed, where they are all that separates two words. In a text
+# cleaned for a prompt, they are replaced with a space before the control
+# characters are removed, so that the words are not joined: all of them, or all
+# but the line feed where the line breaks are preserved.
+_RE_WHITESPACE_CONTROL_CHARS_BETWEEN_WORDS = re.compile(
+    r"(?<=\S)[\x09-\x0D\x1C-\x1F\x85\u2028\u2029\u202F]+(?=\S)"
+)
+_RE_WHITESPACE_CONTROL_CHARS_BETWEEN_WORDS_EXCEPT_NEWLINES = re.compile(
+    r"(?<=\S)[\x09\x0B-\x0D\x1C-\x1F\x85\u2028\u2029\u202F]+(?=\S)"
+)
+_RE_NORMALIZE_NEWLINES = re.compile(r"\r\n|\r")
+_RE_HORIZONTAL_WHITESPACE = re.compile(r"[ \t]+")
+_RE_EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
+_RE_ANY_WHITESPACE = re.compile(r"\s+")
+_RE_JSON_CODE_BLOCK = re.compile(r"^```json\s*([\s\S]*?)\s*```$")
+
+# The IDs that the extraction prompts show: of an aspect ("A3"), a concept ("C3")
+# or a paragraph ("P3"), and of a sentence of a paragraph ("P3-S1"). A position
+# in an ID is a number in ASCII digits, without a sign or leading zeros.
+_ID_POSITION_PATTERN = r"(0|[1-9][0-9]*)"
+_RE_PROMPT_IDS = {
+    prefix: re.compile(prefix + _ID_POSITION_PATTERN) for prefix in ("A", "C", "P")
+}
+_RE_PROMPT_SENTENCE_ID = re.compile(f"P{_ID_POSITION_PATTERN}-S{_ID_POSITION_PATTERN}")
+
+
+@cache
 def _get_template(
     template_name: str,
     template_type: Literal["prompt", "system"] = "prompt",
-    template_extension: Literal["j2", "txt"] = "j2",
-) -> Template | str:
+) -> Template:
     """
-    Retrieves a template based on the given parameters. The template is read from a specific file path determined
-    by the `template_type` and its content is either processed as a Jinja2 template or returned as plain text based
-    on the `template_extension`.
+    Retrieves a Jinja2 template based on the given parameters. The template is read from a specific file path
+    determined by the `template_type`.
+
+    The template is read, validated and compiled once: the calls that follow with
+    the same params return the same object. Compiling the templates of the built-in
+    prompts takes tens of milliseconds, which each LLM would otherwise spend when it
+    is created. The object returned is thus shared, e.g. by all the LLMs that use
+    the built-in prompts, and must not be modified. Rendering a compiled template
+    does not change it: each rendering has a context of its own, so that a template
+    can be rendered for several LLMs, and from several threads, at the same time.
+    A template that replaces a built-in one for an LLM is compiled for that LLM
+    (see ``_DocumentLLM._update_default_prompt``).
+
+    Threads that request a template for the first time at the same moment may each
+    compile it. The templates they get are then separate objects with the same
+    content, one of which is returned by the calls that follow.
 
     :param template_name: The name of the template to be retrieved. This is the base name of the file without any
         extensions.
@@ -83,24 +188,19 @@ def _get_template(
     :param template_type: The type of the template, which determines the folder it is retrieved from. It can
         be either "prompt" or "system". Defaults to "prompt".
     :type template_type: Literal["prompt", "system"]
-    :param template_extension: The file extension of the template, determining its format. Supported values
-        are "j2" for Jinja2 templates and "txt" for plain text. Defaults to "j2".
-    :type template_extension: Literal["j2", "txt"]
-    :return: The loaded template, either as a compiled Jinja2 `Template` object for "j2" extensions or a plain
-        string for "txt" extensions.
-    :rtype: Template | str
+    :return: The loaded template, as a compiled Jinja2 `Template` object.
+    :rtype: Template
     :raises NotImplementedError: If the `template_type` provided is unsupported.
-    :raises NotImplementedError: If the `template_extension` provided is unsupported.
     :raises RuntimeError: If the template file is not found in the package resources, is empty, or contains
-        only whitespace, or if the template validation fails (for "j2" extensions).
+        only whitespace, or if the template validation fails.
     """
 
     if template_type == "prompt":
         template_package = resources.files("contextgem.internal.prompts")
-        template_file = f"{template_name}.{template_extension}"
+        template_file = f"{template_name}.j2"
     elif template_type == "system":
         template_package = resources.files("contextgem.internal.system")
-        template_file = f"{template_name}.{template_extension}"
+        template_file = f"{template_name}.j2"
     else:
         raise NotImplementedError(f"Unknown template type: {template_type}")
 
@@ -116,22 +216,14 @@ def _get_template(
         raise RuntimeError(
             f"Template file '{template_file}' not found in {template_type} templates"
         ) from e
-    if template_extension == "j2":
-        # Validate template text
-        if not _are_prompt_template_brackets_balanced(template_text):
-            raise RuntimeError("Prompt template brackets are not balanced.")
-        if not _are_prompt_template_xml_tags_balanced(template_text):
-            raise RuntimeError("Prompt template XML tags are not balanced.")
-        if bool(re.search(r"(\r\n|\r|\n){3,}", template_text)):
-            raise RuntimeError("Too many newlines in template.")
-        template = _setup_jinja2_template(template_text)
-    elif template_extension == "txt":
-        template = template_text
-    else:
-        raise NotImplementedError(
-            f"Unsupported template extension: {template_extension}"
-        )
-    return template
+    # Validate template text
+    if not _are_prompt_template_brackets_balanced(template_text):
+        raise RuntimeError("Prompt template brackets are not balanced.")
+    if not _are_prompt_template_xml_tags_balanced(template_text):
+        raise RuntimeError("Prompt template XML tags are not balanced.")
+    if bool(re.search(r"(\r\n|\r|\n){3,}", template_text)):
+        raise RuntimeError("Too many newlines in template.")
+    return _setup_jinja2_template(template_text)
 
 
 def _setup_jinja2_template(template_text: str) -> Template:
@@ -159,8 +251,25 @@ def _setup_jinja2_template(template_text: str) -> Template:
     # Set up global functions
     template.globals["enumerate"] = enumerate
     template.globals["_clean_text_for_llm_prompt"] = _clean_text_for_llm_prompt
+    template.globals["_describe_output_language"] = _describe_output_language
 
     return template
+
+
+@cache
+def _describe_output_language(tag: str) -> str:
+    """
+    Describes the language of a BCP 47 language tag for a prompt: its name in
+    English, followed by the tag, e.g. "Japanese [ja]" or "Chinese (Traditional,
+    Taiwan) [zh-Hant-TW]". The tag tells what the name leaves out, e.g. the
+    spelling of "de-CH-1996", which is named "German (Switzerland)".
+
+    :param tag: The language tag, as the output language of an LLM stores it.
+    :type tag: str
+    :return: The name of the language, followed by the tag in brackets.
+    :rtype: str
+    """
+    return f"{langcodes.Language.get(tag).display_name()} [{tag}]"
 
 
 def _contains_jinja2_tags(text: str) -> bool:
@@ -215,16 +324,10 @@ def _clean_control_characters(
         # - Zero-width characters
         # - Bidirectional text markers
         # - Other invisible unicode characters
-        cleaned = re.sub(
-            r"[\x00-\x09\x0B-\x1F\x7F-\x9F\u200B-\u200F\u2028-\u202F\uFEFF]",
-            "",
-            text,
-        )
+        cleaned = _RE_CONTROL_CHARS_PRESERVE_NEWLINES.sub("", text)
     else:
         # Remove all control characters including newlines
-        cleaned = re.sub(
-            r"[\x00-\x1F\x7F-\x9F\u200B-\u200F\u2028-\u202F\uFEFF]", "", text
-        )
+        cleaned = _RE_CONTROL_CHARS_ALL.sub("", text)
 
     return cleaned.strip() if strip_text else cleaned
 
@@ -234,7 +337,12 @@ def _clean_text_for_llm_prompt(
 ) -> str:
     """
     Removes control characters and other problematic elements from text
-    to make it suitable for LLM input.
+    to make it suitable for model input.
+
+    The words that a tab, a line break or another whitespace character separates
+    stay separated: where such a character is all that separates two words, it is
+    replaced with a space, or kept as a line break, and is not removed with
+    the control characters.
 
     :param text: The input string to be cleaned.
     :type text: str
@@ -250,31 +358,47 @@ def _clean_text_for_llm_prompt(
 
     if preserve_linebreaks:
         # Normalize newlines to \n
-        cleaned = re.sub(r"\r\n|\r", "\n", text)
+        cleaned = _RE_NORMALIZE_NEWLINES.sub("\n", text)
 
-        # Remove control characters except newlines
+        # Remove the control characters that are not whitespace
+        cleaned = _RE_NON_WHITESPACE_CONTROL_CHARS.sub("", cleaned)
+
+        # Replace the whitespace that would be removed with the control characters,
+        # e.g. a tab, with a space where it is all that separates two words, so that
+        # the words are not joined
+        cleaned = _RE_WHITESPACE_CONTROL_CHARS_BETWEEN_WORDS_EXCEPT_NEWLINES.sub(
+            " ", cleaned
+        )
+
+        # Remove the remaining control characters except newlines
         cleaned = _clean_control_characters(
             cleaned, preserve_newlines=True, strip_text=strip_text
         )
 
         # Replace horizontal whitespace sequences (spaces and tabs) with a single space
         # while preserving linebreaks
-        cleaned = re.sub(r"[ \t]+", " ", cleaned)
+        cleaned = _RE_HORIZONTAL_WHITESPACE.sub(" ", cleaned)
 
         # Remove extra blank lines (more than one consecutive newline)
-        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        cleaned = _RE_EXTRA_BLANK_LINES.sub("\n\n", cleaned)
 
     else:
-        # Remove all control characters including newlines
+        # Remove the control characters that are not whitespace
+        cleaned = _RE_NON_WHITESPACE_CONTROL_CHARS.sub("", text)
+
+        # Replace the whitespace that would be removed with the control characters,
+        # e.g. a tab or a line break, with a space where it is all that separates
+        # two words, so that the words are not joined
+        cleaned = _RE_WHITESPACE_CONTROL_CHARS_BETWEEN_WORDS.sub(" ", cleaned)
+
+        # Remove the remaining control characters including newlines
         cleaned = _clean_control_characters(
-            text, preserve_newlines=False, strip_text=strip_text
+            cleaned, preserve_newlines=False, strip_text=strip_text
         )
 
         # Remove all whitespace sequences with a single space
-        cleaned = re.sub(r"\s+", " ", cleaned)
+        cleaned = _RE_ANY_WHITESPACE.sub(" ", cleaned)
 
-    # We may want to preserve leading/trailing whitespace for markdown representation
-    # of paragraphs, e.g. for indentation in lists.
     return cleaned.strip() if strip_text else cleaned
 
 
@@ -300,20 +424,6 @@ def _is_text_content_empty(text: str) -> bool:
 
     # Check if remaining text is only whitespace (covers all Unicode whitespace categories)
     return not cleaned_text or cleaned_text.isspace()
-
-
-def _contains_linebreaks(text: str) -> bool:
-    """
-    Checks if the given string contains line breaks, considering both Unix (\n) and
-    Windows (\r\n) style line breaks.
-
-    :param text: The string to be checked.
-    :type text: str
-    :return: True if the string contains one or more line breaks, False otherwise.
-    :rtype: bool
-    """
-    # Check for both Unix (\n) and Windows (\r\n) style line breaks
-    return "\n" in text or "\r" in text
 
 
 def _are_prompt_template_brackets_balanced(prompt: str) -> bool:
@@ -428,149 +538,29 @@ async def _async_multi_executor(
     """
     Executes an async function concurrently over a list of keyword-arg dictionaries.
 
+    An error raised by a call is raised as it is, i.e. it is not turned into
+    a result of the call, and only when no call is left running: on the first error
+    of a call, or when the caller is cancelled, the calls that are still running
+    are cancelled and waited for, as in `_run_async_calls`.
+
     :param func: An async function (i.e., defined with "async def").
                  It must accept keyword arguments that match each dict in data_list.
     :param data_list: A list of dictionaries to pass as keyword arguments to `func`.
     :return: A list of results corresponding to each input dictionary in `data_list`.
-             If a call raises an exception, that slot in the list is None.
     """
 
     if not data_list:
         logger.warning("No data to process in tasks.")
         return []
 
-    # Prepare a list to hold results (same size as data_list)
-    results = [None] * len(data_list)
-
-    async def worker(index: int, kwargs: dict[str, Any]) -> None:
-        """
-        Worker coroutine that executes a single async function call and stores the result.
-
-        :param index: Index position where the result should be stored in the results list.
-        :type index: int
-        :param kwargs: Keyword arguments to pass to the async function.
-        :type kwargs: dict[str, Any]
-        :return: None
-        :rtype: None
-        """
-        try:
-            results[index] = await func(**kwargs)
-        except Exception as e:
-            logger.error(f"Error in worker {index}: {e}")
-            results[index] = None
-
-    # Create one worker task per item in data_list
-    tasks = [asyncio.create_task(worker(i, data)) for i, data in enumerate(data_list)]
-
-    # Wait for all tasks to finish
-    logger.debug(f"Starting tasks ({len(tasks)})")
-    await asyncio.gather(*tasks)
-    logger.debug(f"Completed all tasks ({len(tasks)})")
-    return results
-
-
-@contextmanager
-def _suppress_litellm_warnings_context() -> Generator[None, None, None]:
-    """
-    Context manager that suppresses Pydantic and httpx deprecation and serialization warnings.
-
-    This context manager temporarily suppresses DeprecationWarnings and specific UserWarnings
-    from the Pydantic and httpx modules. These warnings are typically generated by litellm's
-    internal usage of these libraries and are not actionable by users.
-
-    Specifically suppresses:
-    - Pydantic DeprecationWarnings
-    - Pydantic serialization UserWarnings
-    - httpx DeprecationWarnings about content parameter usage (typically when using local LLMs)
-
-    The context manager uses Python's warnings.catch_warnings() to create a temporary
-    warning filter that ignores the specified warnings only within its scope.
-
-    :return: A generator that yields None and expects no values to be sent back.
-    :rtype: Generator[None, None, None]
-    """
-    with warnings.catch_warnings():
-        # Pydantic
-        warnings.filterwarnings(
-            "ignore", category=DeprecationWarning, module="pydantic"
-        )
-        warnings.filterwarnings(
-            "ignore",
-            category=UserWarning,
-            module="pydantic",
-            message=r"^Pydantic serializer warnings",
-        )
-        # httpx (typically when using local LLMs)
-        warnings.filterwarnings(
-            "ignore",
-            category=DeprecationWarning,
-            module="httpx",
-            message="Use 'content=<...>'",
-        )
-        yield
-
-
-def _suppress_litellm_warnings(func: F) -> F:
-    """
-    Suppresses warnings related to Pydantic and httpx deprecation and serialization
-    in litellm>1.71.1 (latest available version as of 2025-07-10)
-
-    This decorator wraps both synchronous and asynchronous functions to suppress
-    Pydantic and httpx warnings that originate from litellm's internal usage.
-    These warnings are not actionable by users and should not be displayed.
-
-    Suppression rationale:
-    - The warnings originate from litellm's internal pydantic and httpx usage, not user code
-    - These are dependency warnings that users cannot fix and should not see
-
-    :param func: The function to wrap with warning suppression. Can be either
-        synchronous or asynchronous.
-    :type func: F
-    :return: The wrapped function with the same signature as the input function,
-        but with Pydantic and httpx deprecation and serialization warnings suppressed
-        during execution.
-    :rtype: F
-
-    TODO: Remove deprecation-related suppression when deprecation warnings are fixed
-    in a future litellm release.
-
-    TODO: Remove serialization-related suppression when the related issue is fixed
-    in a future litellm release: https://github.com/BerriAI/litellm/issues/11759
-    """
-
-    @functools.wraps(func)
-    async def _async_wrapper(*args, **kwargs) -> Any:
-        """
-        Async wrapper that suppresses Pydantic and httpx deprecation and serialization
-        warnings during async function execution.
-
-        :param args: Positional arguments to pass to the wrapped function.
-        :param kwargs: Keyword arguments to pass to the wrapped function.
-        :return: The result of the wrapped async function.
-        :rtype: Any
-        """
-        with _suppress_litellm_warnings_context():
-            return await func(*args, **kwargs)
-
-    @functools.wraps(func)
-    def _sync_wrapper(*args, **kwargs) -> Any:
-        """
-        Sync wrapper that suppresses Pydantic and httpx deprecation and serialization
-        warnings during sync function execution.
-
-        :param args: Positional arguments to pass to the wrapped function.
-        :param kwargs: Keyword arguments to pass to the wrapped function.
-        :return: The result of the wrapped sync function.
-        :rtype: Any
-        """
-        with _suppress_litellm_warnings_context():
-            return func(*args, **kwargs)
-
-    # Safe cast: tell type checker that functools.wraps preserves the original function's type.
-    # The wrapper functions maintain the same signature as the original function.
-    return cast(
-        F, _async_wrapper if inspect.iscoroutinefunction(func) else _sync_wrapper
+    # Run one call per item in data_list, and wait for all the calls to finish
+    logger.debug(f"Starting tasks ({len(data_list)})")
+    results = await _run_async_calls(
+        cals_and_kwargs=[(func, kwargs) for kwargs in data_list],
+        use_concurrency=True,
     )
+    logger.debug(f"Completed all tasks ({len(data_list)})")
+    return results
 
 
 @_suppress_litellm_warnings
@@ -587,6 +577,11 @@ async def _run_async_calls(
     "cancel other tasks on first error." Returned results maintain the same index order as
     cals_and_kwargs.
 
+    In "concurrent" mode, the error is raised only when no task is left running: on the first
+    error of a task, or when the caller is cancelled, the tasks that are still running are
+    cancelled and waited for. A task therefore does nothing in the background, e.g. sends
+    no requests and changes no objects, after the caller gets the error.
+
     :param cals_and_kwargs: A list of tuples where each tuple contains an asynchronous
         callable and a dictionary of keyword arguments to be passed to the callable.
     :param use_concurrency: A boolean flag indicating whether all tasks should be executed
@@ -597,7 +592,17 @@ async def _run_async_calls(
 
     if use_concurrency:
         tasks = [asyncio.create_task(i[0](**i[1])) for i in cals_and_kwargs]
-        return await asyncio.gather(*tasks)
+        try:
+            return await asyncio.gather(*tasks)
+        except BaseException:
+            # `gather` raises the first error without stopping the other tasks.
+            # Cancelling a task that is already done has no effect.
+            for task in tasks:
+                task.cancel()
+            # The errors of the other tasks, including their cancellation, are
+            # not raised: the first error is
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
     else:
         results = []
         for cal, kwargs in cals_and_kwargs:
@@ -606,11 +611,85 @@ async def _run_async_calls(
         return results
 
 
+async def _close_litellm_clients_of_running_loop() -> None:
+    """
+    Closes the HTTP clients that ``litellm`` created for the running event loop,
+    and removes them from its cache of clients.
+
+    ``litellm`` keeps a client for each event loop that it sends requests in, with
+    its connections open, for minutes after its last use, and closes it from that
+    event loop only. A sync method runs its coroutine in an event loop of its own,
+    which is closed when the method returns: the connections of its clients would
+    stay open until the program exits, when Python reports them as unclosed.
+    The clients that ``litellm`` was given, e.g. ``litellm.aclient_session``, are
+    left open, as ``litellm`` leaves them. Nothing is raised: a client that cannot
+    be closed is left as it is.
+
+    :return: None
+    :rtype: None
+    """
+    litellm = sys.modules.get("litellm")
+    cache = getattr(litellm, "in_memory_llm_clients_cache", None)
+    if cache is None:
+        # No request was sent
+        return
+    try:
+        # The keys of the clients of an event loop end with the ID of the loop
+        loop_key_suffix = cache.update_cache_key_with_event_loop("")
+        is_created_by_litellm = cache.evicted_client_closer._is_owned
+        keys = list(cache.cache_dict)
+    except Exception as e:  # noqa: BLE001 - the cleanup must not fail the call
+        logger.debug(f"Could not find the HTTP clients of litellm to close: {e}")
+        return
+    if not loop_key_suffix:
+        # No event loop is running, i.e. no client is kept for it
+        return
+    for key in keys:
+        if not key.endswith(loop_key_suffix):
+            continue
+        client = cache.cache_dict.get(key)
+        if client is None or not is_created_by_litellm(client):
+            continue
+        # Removed as litellm removes an expired client, but without queueing it to be
+        # closed later from this event loop, which is closed when the method returns
+        cache.cache_dict.pop(key, None)
+        cache.ttl_dict.pop(key, None)
+        close = getattr(client, "aclose", None) or getattr(client, "close", None)
+        if close is None:
+            continue
+        try:
+            closing = close()
+            if inspect.isawaitable(closing):
+                await closing
+        except Exception as e:  # noqa: BLE001 - the cleanup must not fail the call
+            logger.debug(f"Could not close an HTTP client of litellm: {e}")
+
+
+async def _run_and_close_litellm_clients(coro: Coroutine[Any, Any, T]) -> T:
+    """
+    Runs the coroutine of a sync method in the event loop of the method, and then
+    closes the HTTP clients that ``litellm`` created for the event loop (see
+    `_close_litellm_clients_of_running_loop()`), whether the coroutine returns or
+    fails.
+
+    :param coro: A coroutine object to run.
+    :return: Whatever the coroutine returns.
+    """
+    try:
+        return await coro
+    finally:
+        await _close_litellm_clients_of_running_loop()
+
+
 @_suppress_litellm_warnings
 def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
     """
     Synchronously runs an async function, whether or not an event
     loop is already running (e.g. in a Jupyter notebook).
+
+    The coroutine runs in an event loop of its own, which is closed when it is done.
+    The HTTP clients that ``litellm`` created for the event loop are closed before,
+    with their connections (see `_close_litellm_clients_of_running_loop()`).
 
     :param coro: A coroutine object to run.
     :return: Whatever the coroutine returns.
@@ -627,34 +706,402 @@ def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
         # We are in an environment (like Jupyter) that already has a running loop.
         # Start a new loop in a fresh thread to avoid conflicts.
         with concurrent.futures.ThreadPoolExecutor() as pool:
-            future = pool.submit(asyncio.run, coro)
+            future = pool.submit(asyncio.run, _run_and_close_litellm_clients(coro))
             return future.result()
     else:
         # No running loop, so just run it directly.
-        return asyncio.run(coro)
+        return asyncio.run(_run_and_close_litellm_clients(coro))
 
 
-def _llm_call_result_is_valid(res: tuple[Any, _LLMUsage] | None) -> bool:
+async def _run_in_thread(func: Callable[..., T], /, **kwargs: Any) -> T:
     """
-    Determines whether the result from a LLM call is valid.
+    Runs a sync function in a worker thread, as ``asyncio.to_thread()`` does: the function
+    does not block the event loop, and no event loop runs in its thread, e.g. for
+    a library that refuses to run where one is running, such as the ORM of Django.
+    The context variables of the caller are copied into the thread.
 
-    Determines if a result exists and contains validated data as a result of an LLM processing function.
+    When the call is cancelled, the function is waited for before the cancellation
+    is raised: a thread cannot be stopped, i.e. the function would otherwise go on
+    in the background, e.g. change objects, after the caller gets the cancellation.
+
+    :param func: A sync function.
+    :param kwargs: The keyword arguments to call the function with.
+    :return: What the function returns.
+    """
+
+    task = asyncio.ensure_future(asyncio.to_thread(func, **kwargs))
+    try:
+        # Shielded, so that a cancellation of the caller leaves the task running,
+        # to be waited for
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.wait([task])
+        raise
+
+
+def _warn_from_caller_code(
+    message: str, category: type[ContextGemWarning] = ContextGemWarning
+) -> None:
+    """
+    Issues a ``ContextGemWarning``, or a warning of one of its subclasses, e.g.
+    ``UnknownPricesWarning``, attributed to the code that called the framework,
+    i.e. to the first frame of the call stack outside the framework, Pydantic and
+    the event loop that the framework runs its coroutines in, e.g. to the line that
+    creates a model, assigns a value to its param or calls an extraction method.
+
+    A warning issued by a check that runs when an instance is validated is issued
+    under frames of the framework and of Pydantic, whose number differs between
+    the creation of the instance, its deserialization and an assignment to its
+    param, i.e. no fixed ``stacklevel`` attributes it to the calling code in all
+    these cases. A warning issued in a coroutine of the framework is issued under
+    the frames of the event loop as well, and of the thread that runs it, if any.
+    If there is no frame outside them, e.g. in a thread that the framework started,
+    the warning is attributed to the outermost frame.
+
+    :param message: The message of the warning.
+    :type message: str
+    :param category: The category of the warning. Defaults to ``ContextGemWarning``.
+    :type category: type[ContextGemWarning]
+    :return: None
+    :rtype: None
+    """
+    current_frame = inspect.currentframe()
+    frame = current_frame.f_back if current_frame is not None else None
+    # The level of the frame of the caller of this function
+    stacklevel = 2
+    while (
+        frame is not None
+        and frame.f_back is not None
+        and os.path.normcase(frame.f_code.co_filename).startswith(
+            _FRAMEWORK_AND_PYDANTIC_DIRS + _EVENT_LOOP_PATHS
+        )
+    ):
+        frame = frame.f_back
+        stacklevel += 1
+    # The frames are released before the warning is issued (reference cycles)
+    del current_frame, frame
+    warnings.warn(message, category, stacklevel=stacklevel)
+
+
+def _model_call_result_is_valid(res: tuple[Any, _ModelUsage] | None) -> bool:
+    """
+    Determines whether the result from a model call is valid.
+
+    Determines if a result exists and contains validated data as a result of a model processing function.
     Result may be one of the following:
-    - None - if LLM processing failed (e.g. due to RateLimitError, or another uncaught exception).
-        In this case, token and cost calculation is not possible.
-    - None, _LLMUsage - if LLM processing failed due to a caught exception or failed data validation,
-        e.g. invalid data returned by the LLM. In this case, token and cost calculation is still possible.
-    - Any, _LLMUsage - if LLM processing was successful and result is validated. In this case,
+    - None - if no result is received, in which case token and cost calculation is not possible.
+        An exception raised during model processing does not give such a result: it is raised
+        as it is, with and without concurrency.
+    - None, _ModelUsage - if model processing failed due to a caught exception or failed data validation,
+        e.g. invalid data returned by the model. In this case, token and cost calculation is still possible.
+    - Any, _ModelUsage - if model processing was successful and result is validated. In this case,
         token and cost calculation are performed as normal.
 
     :param res: The result to check, represented as a tuple where the first element is the relevant
-        result value, and the second element is LLM usage stats dict that follows the _LLMUsage pattern,
+        result value, and the second element is model usage stats dict that follows the _ModelUsage pattern,
         or None if the result is not received or failed validation.
-    :type res: tuple[Any, _LLMUsage] | None
+    :type res: tuple[Any, _ModelUsage] | None
     :return: A boolean indicating whether the result is successfully received and validated.
     :rtype: bool
     """
     return not (res is None or res[0] is None)
+
+
+def _model_call_result_is_api_failure(res: tuple[Any, _ModelUsage] | None) -> bool:
+    """
+    Determines whether the result from a model call is invalid because the model API
+    request failed, as opposed to the model returning invalid data.
+
+    A failed model API request is recorded as an unfinished call, i.e. as the last call
+    in the usage stats with no response received. By the time such a result is returned,
+    the retries of the failed request are already exhausted (or the error is not
+    retryable), so that sending the same request to the same model again is pointless.
+    A request that the provider blocked for its content, or whose answer it blocked,
+    is not a failed request: it is recorded as a finished call with its refusal (see
+    ``_model_call_result_is_refused``).
+
+    :param res: The result to check, represented as a tuple where the first element is the relevant
+        result value, and the second element is model usage stats dict that follows the _ModelUsage pattern,
+        or None if the result is not received (in which case the reason of the failure is unknown).
+    :type res: tuple[Any, _ModelUsage] | None
+    :return: A boolean indicating whether the result is invalid due to a failed model API request.
+    :rtype: bool
+    """
+    if res is None or res[0] is not None:
+        return False
+    calls = res[1].calls
+    return bool(calls) and calls[-1].timestamp_received is None
+
+
+def _model_call_result_is_output_truncated(
+    res: tuple[Any, _ModelUsage] | None,
+) -> bool:
+    """
+    Determines whether the result from an LLM call is invalid because the response
+    of the LLM was cut off at the max output tokens, as opposed to the LLM returning
+    invalid data in a complete response.
+
+    Such a response is recorded as the last call in the usage stats, with the tokens
+    it used. The same request to the same LLM would be cut off again, so that sending
+    it to that LLM again is pointless.
+
+    :param res: The result to check, represented as a tuple where the first element is the relevant
+        result value, and the second element is model usage stats dict that follows the _ModelUsage pattern,
+        or None if the result is not received (in which case the reason of the failure is unknown).
+    :type res: tuple[Any, _ModelUsage] | None
+    :return: A boolean indicating whether the result is invalid due to a response
+        cut off at the max output tokens.
+    :rtype: bool
+    """
+    if res is None or res[0] is not None:
+        return False
+    calls = res[1].calls
+    return bool(calls) and calls[-1]._output_truncated
+
+
+def _model_call_result_is_refused(res: tuple[Any, _ModelUsage] | None) -> bool:
+    """
+    Determines whether the result from a model call is invalid because the model or
+    its provider declined to answer (see ``ModelRefusal``), as opposed to the model
+    returning invalid data, or a request failing for another reason.
+
+    The answer of a refused request is not used. The call is made again as for
+    invalid data, as the verdict of a model or of a content filter can differ on
+    another request, and then with the fallback models, and the refusal is
+    reported if none of them answers. So is a request that the provider blocked
+    for its content, or whose answer it blocked, which litellm raises as
+    ``ContentPolicyViolationError`` for both: a finished call without an answer.
+    The refused request is recorded in the usage stats with its refusal, as the last
+    call of an LLM, or as one of the calls of a decision model, whose requests on
+    the texts of the call are recorded together.
+
+    :param res: The result to check, represented as a tuple where the first element is the relevant
+        result value, and the second element is model usage stats dict that follows the _ModelUsage pattern,
+        or None if the result is not received (in which case the reason of the failure is unknown).
+    :type res: tuple[Any, _ModelUsage] | None
+    :return: A boolean indicating whether the result is invalid due to a refusal.
+    :rtype: bool
+    """
+    return _get_model_call_result_refused_call(res) is not None
+
+
+def _get_model_call_result_refused_call(
+    res: tuple[Any, _ModelUsage] | None,
+) -> _ModelCall | None:
+    """
+    Returns the request that the model or its provider declined to answer in
+    the call that gave the result, i.e. the last refused request of the call,
+    with its refusal and what the refused answer was for, or None if the result
+    is valid, or invalid for another reason.
+
+    :param res: The result to check, represented as a tuple where the first element is the relevant
+        result value, and the second element is model usage stats dict that follows the _ModelUsage pattern,
+        or None if the result is not received.
+    :type res: tuple[Any, _ModelUsage] | None
+    :return: The refused request, or None.
+    :rtype: _ModelCall | None
+    """
+    if res is None or res[0] is not None:
+        return None
+    for call in reversed(res[1].calls):
+        if call._refusal is not None:
+            return call
+    return None
+
+
+def _get_model_refusal_msg(
+    *, kind_name: str, model: str, refusal: ModelRefusal, subject: str = ""
+) -> str:
+    """
+    Returns the message on a request that a model or its provider declined to
+    answer. It names the model and what declined the answer, and never has
+    the answer of the model or the text that the request was sent with.
+
+    :param kind_name: The name of the kind of the model, e.g. "LLM" or "decision
+        model", capitalized at the start of the message.
+    :type kind_name: str
+    :param model: The model, as set on the model object.
+    :type model: str
+    :param refusal: How the request was declined.
+    :type refusal: ModelRefusal
+    :param subject: What the request was for, put after the model in the message,
+        e.g. " for concepts ['Parties']". Defaults to an empty string.
+    :type subject: str
+    :return: The message.
+    :rtype: str
+    """
+    if refusal == "refusal":
+        kind = kind_name[:1].upper() + kind_name[1:]
+        what = f"{kind} `{model}` refused to answer{subject}."
+    elif refusal == "content_filter":
+        what = (
+            f"The answer of {kind_name} `{model}`{subject} was stopped with "
+            f"the `content_filter` finish reason: the model refused to answer, "
+            f"or the content filter of its provider stopped the answer."
+        )
+    else:
+        what = (
+            f"The provider of {kind_name} `{model}` blocked the request{subject}, "
+            f"or the answer to it, for its content."
+        )
+    return what
+
+
+def _is_retryable_model_api_error(error: Exception) -> bool:
+    """
+    Determines whether a failed model API request is worth retrying, i.e. whether
+    the error is transient.
+
+    Relies on the HTTP status code that litellm assigns to the errors of all model providers.
+    Request timeouts, conflicts, rate limits, and server errors (including connection errors,
+    which litellm reports as server errors) are retryable. Other client errors, such as
+    an invalid request, a failed authentication, or an exceeded context window, will fail
+    again in the same way and are therefore not retryable.
+
+    An error without a status code is not an error of litellm, which gives one to each
+    error of a request that it raises, also to an error that it cannot map
+    (``APIConnectionError``, 500). It is e.g. an error of a stand-in for the API in
+    a test, which would fail again in the same way: it is not retryable, unless it is
+    a timeout or a connection error of Python (``TimeoutError``, ``ConnectionError``),
+    e.g. one that a stand-in raises to simulate such a failure.
+
+    A request that the client of the OpenAI SDK rejects before sending it, e.g. for
+    a missing API key, is not retryable either, whatever its status code (see
+    ``_is_rejected_by_sdk_before_sending``).
+
+    :param error: The exception raised by the model API request.
+    :type error: Exception
+    :return: True if the request is worth retrying, False otherwise.
+    :rtype: bool
+    """
+    status_code = getattr(error, "status_code", None)
+    if not isinstance(status_code, int):
+        return isinstance(error, TimeoutError | ConnectionError)
+    if _is_rejected_by_sdk_before_sending(error):
+        return False
+    return status_code in _MODEL_API_RETRYABLE_STATUS_CODES or status_code >= 500
+
+
+def _is_rejected_by_sdk_before_sending(error: BaseException) -> bool:
+    """
+    Returns whether a failed model API request was rejected by the client of
+    the OpenAI SDK, with which litellm sends the requests of OpenAI, Azure OpenAI
+    and other providers, before the request was sent: e.g. for a missing API key,
+    the client raises ``openai.OpenAIError`` itself, the base class of the errors
+    of the SDK, where an error of an HTTP exchange (an error status, a failed
+    connection, a timeout) is an ``openai.APIError``.
+
+    litellm raises such an error as a server error (500), e.g. ``InternalServerError``
+    for a missing key of an OpenAI model and ``APIError`` for one of an Azure OpenAI
+    model (litellm 1.110.3, openai 3.58.0), as it no longer recognizes the message of
+    the SDK, while the request would fail again in the same way. The error of the SDK
+    is found among the errors that the error of litellm was raised from.
+
+    :param error: The exception raised by the model API request.
+    :type error: BaseException
+    :return: True if the client of the OpenAI SDK rejected the request before
+        sending it.
+    :rtype: bool
+    """
+    # Imported here, as the module is imported without litellm, which the SDK
+    # is imported with
+    import openai
+
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        # Only the base class itself: the errors of litellm and those of an HTTP
+        # exchange are its subclasses
+        if type(current) is openai.OpenAIError:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _get_model_api_retry_delay(retry_number: int) -> float:
+    """
+    Calculates the delay before a retry of a failed model API request.
+
+    Uses capped exponential backoff with jitter: the backoff doubles with each retry,
+    and a random part of it (up to a half) is cut off, so that the requests that failed
+    together, e.g. when hitting a rate limit with concurrency enabled, are not retried
+    all at the same moment.
+
+    :param retry_number: The number of the retry to be performed, starting from 1.
+    :type retry_number: int
+    :return: The delay in seconds.
+    :rtype: float
+    """
+    backoff = min(
+        _MODEL_API_RETRY_BACKOFF_BASE * 2 ** (retry_number - 1),
+        _MODEL_API_RETRY_BACKOFF_MAX,
+    )
+    return backoff * random.uniform(0.5, 1.0)  # nosec B311 - not a security context
+
+
+def _get_cache_token_counts(
+    input_tokens: int, input_tokens_details: Any
+) -> tuple[int, int]:
+    """
+    Retrieves the number of input tokens read from, and written to, the prompt cache
+    of the model provider, from the details of the input tokens of a request, as
+    reported in the usage data of the response to it.
+
+    Relies on the token details that litellm populates in the same way for all
+    model providers that report such tokens, where they are a part of the input tokens.
+    Missing or invalid counts are treated as zero, and the counts are capped so that
+    together they do not exceed the number of input tokens, e.g. if a custom API
+    endpoint reports them separately from the input tokens.
+
+    :param input_tokens: The number of input tokens of the request.
+    :type input_tokens: int
+    :param input_tokens_details: The details of the input tokens of the request,
+        as returned by litellm, or None if there are no such details.
+    :type input_tokens_details: Any
+    :return: A tuple of the number of tokens read from the cache and the number
+        of tokens written to the cache.
+    :rtype: tuple[int, int]
+    """
+
+    def get_count(attr_name: str) -> int:
+        """
+        Retrieves a token count from the details of the input tokens.
+
+        :param attr_name: The name of the attribute holding the token count.
+        :type attr_name: str
+        :return: The token count, or zero if it is missing or invalid.
+        :rtype: int
+        """
+        count = getattr(input_tokens_details, attr_name, None)
+        return count if isinstance(count, int) and count > 0 else 0
+
+    cache_read = min(get_count("cached_tokens"), input_tokens)
+    cache_write = min(get_count("cache_write_tokens"), input_tokens - cache_read)
+    return cache_read, cache_write
+
+
+def _get_llm_cache_token_counts(completion_usage: Any) -> tuple[int, int]:
+    """
+    Retrieves the number of input tokens read from, and written to, the prompt cache
+    of the LLM provider, as reported in the usage data of a completion.
+
+    Relies on the prompt token details that litellm populates in the same way for all
+    LLM providers that report such tokens, where they are a part of the prompt tokens.
+    Missing or invalid counts are treated as zero, and the counts are capped so that
+    together they do not exceed the number of prompt tokens, e.g. if a custom API
+    endpoint reports them separately from the prompt tokens.
+
+    :param completion_usage: The usage data of a completion returned by litellm.
+    :type completion_usage: Any
+    :return: A tuple of the number of tokens read from the cache and the number
+        of tokens written to the cache.
+    :rtype: tuple[int, int]
+    """
+    return _get_cache_token_counts(
+        completion_usage.prompt_tokens,
+        getattr(completion_usage, "prompt_tokens_details", None),
+    )
 
 
 def _remove_thinking_content_from_llm_output(output_str: str | None) -> str | None:
@@ -698,6 +1145,58 @@ def _remove_thinking_content_from_llm_output(output_str: str | None) -> str | No
         return None
 
 
+def _get_finite_float(number_text: str) -> float:
+    """
+    Converts a number of a JSON text with a fraction or an exponent to a float,
+    which must be finite: a number too large for a float, e.g. ``1e400``, is not
+    read as an infinity, which JSON does not have.
+
+    :param number_text: The number, as written in the JSON text.
+    :type number_text: str
+    :return: The number.
+    :rtype: float
+    :raises ValueError: If the number is too large for a float.
+    """
+    number = float(number_text)
+    if not math.isfinite(number):
+        raise ValueError(f"The number `{number_text}` is too large for a float.")
+    return number
+
+
+def _reject_json_constant(constant: str) -> float:
+    """
+    Rejects ``NaN``, ``Infinity`` and ``-Infinity`` in a JSON text, which JSON does
+    not have, while ``json.loads()`` reads them as floats by default.
+
+    :param constant: The constant, as written in the JSON text.
+    :type constant: str
+    :return: Never returns.
+    :rtype: float
+    :raises ValueError: Always.
+    """
+    raise ValueError(f"`{constant}` is not a JSON value.")
+
+
+def _load_json(text: str) -> Any:
+    """
+    Parses a JSON text, which must be valid JSON: a number that is not finite
+    (``NaN``, ``Infinity``, ``-Infinity``), or that is too large for a float, is
+    rejected rather than read as a float that is not finite.
+
+    :param text: The JSON text.
+    :type text: str
+    :return: The parsed object.
+    :rtype: Any
+    :raises ValueError: If the text is not valid JSON, has a number that is not
+        finite, or has an integer with more digits than Python converts.
+    :raises RecursionError: If arrays or objects are nested deeper than
+        the parser can recurse.
+    """
+    return json.loads(
+        text, parse_float=_get_finite_float, parse_constant=_reject_json_constant
+    )
+
+
 def _parse_llm_output_as_json(
     output_str: str | dict | list | None,
 ) -> dict | list | None:
@@ -708,6 +1207,12 @@ def _parse_llm_output_as_json(
     If the string cannot be parsed (either due to a JSON decoding error or an incompatible type),
     it returns `None`. The function also includes handling for strings that include a surrounding
     ` ```json` code block, removing them before parsing.
+
+    The output must be valid JSON: a number that is not finite (``NaN``, ``Infinity``,
+    ``-Infinity``), or that is too large for a float (e.g. ``1e400``), which
+    ``json.loads()`` reads by default as a float that is not finite, makes the output
+    unparseable, as do an integer with more digits than Python converts, and
+    arrays or objects nested deeper than the parser can recurse.
 
     :param output_str: The output string to parse. It may already be a JSON-parsed Python object,
         a JSON string, or a string containing a JSON code block marked with ` ```json`. Can be None
@@ -730,27 +1235,121 @@ def _parse_llm_output_as_json(
     if not isinstance(output_str, str):
         return None
 
+    # A JSON text that cannot be parsed raises json.JSONDecodeError, which is
+    # a ValueError, as is the error for a number that is not finite, or for
+    # an integer with more digits than Python converts. Arrays or objects nested
+    # deeper than the parser can recurse raise RecursionError.
     try:
-        return json.loads(output_str)
+        parsed = _load_json(output_str)
 
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         try:
             # Handle markdown code blocks using regex
-
             answer = output_str.strip()
-
-            # Pattern to match content between ```json
-            # (at string start) and ``` (at string end) markers
-            json_block_pattern = r"^```json\s*([\s\S]*?)\s*```$"
-            match = re.match(json_block_pattern, answer)
+            match = _RE_JSON_CODE_BLOCK.match(answer)
 
             if match:
                 # Get the content between the markers
                 answer = match.group(1).strip()
 
-            return json.loads(answer)
-        except json.JSONDecodeError:
+            parsed = _load_json(answer)
+        except (ValueError, RecursionError):
             return None
+
+    # JSON primitives (numbers, booleans, strings, null) are not extraction
+    # outputs — only dict/list root values are valid. Reject anything else
+    # to honor the declared return type.
+    return parsed if isinstance(parsed, dict | list) else None
+
+
+def _get_position_from_prompt_id(prompt_id: str, prefix: Literal["A", "C", "P"]) -> int:
+    """
+    Returns the position that an ID returned by an LLM refers to, e.g. 3 for "P3",
+    the ID of the fourth paragraph shown in the prompt.
+
+    The ID must have the form of the IDs that the prompt shows: the prefix and
+    the position in ASCII digits, without a sign or leading zeros. Surrounding
+    whitespace is ignored. Any other ID, e.g. "P03", "P-3", "PP3", "3" or "P3_0",
+    is not an ID of the prompt, and is not read as one.
+
+    :param prompt_id: The ID returned by the LLM.
+    :type prompt_id: str
+    :param prefix: Prefix of the IDs of the kind: "A" for aspects, "C" for
+        concepts, "P" for paragraphs.
+    :type prefix: Literal["A", "C", "P"]
+    :return: The position in the ID.
+    :rtype: int
+    :raises ValueError: If the ID does not have the form of the IDs of the kind.
+    """
+    match = _RE_PROMPT_IDS[prefix].fullmatch(prompt_id.strip())
+    if match is None:
+        raise ValueError(
+            f"Invalid ID `{prompt_id}`: an ID of the form `{prefix}<position>` "
+            f"is expected."
+        )
+    return int(match.group(1))
+
+
+def _get_sentence_position_from_prompt_id(
+    sentence_id: str, paragraph_position: int
+) -> int:
+    """
+    Returns the position of the sentence that a sentence ID returned by an LLM
+    refers to in its paragraph, e.g. 1 for "P3-S1", the ID of the second sentence
+    of the paragraph "P3" shown in the prompt.
+
+    The ID must have the form of the sentence IDs that the prompt shows, and be
+    the ID of a sentence of the paragraph that the LLM lists it for: a sentence of
+    another paragraph is an error of the LLM, and is not read as a sentence of
+    either paragraph. Surrounding whitespace is ignored.
+
+    :param sentence_id: The sentence ID returned by the LLM.
+    :type sentence_id: str
+    :param paragraph_position: Position of the paragraph that the LLM lists
+        the sentence for.
+    :type paragraph_position: int
+    :return: The position of the sentence in its paragraph.
+    :rtype: int
+    :raises ValueError: If the ID does not have the form of a sentence ID, or is
+        the ID of a sentence of another paragraph.
+    """
+    match = _RE_PROMPT_SENTENCE_ID.fullmatch(sentence_id.strip())
+    if match is None or int(match.group(1)) != paragraph_position:
+        raise ValueError(
+            f"Invalid sentence ID `{sentence_id}`: an ID of the form "
+            f"`P{paragraph_position}-S<position>` is expected."
+        )
+    return int(match.group(2))
+
+
+def _describe_error_without_values(error: Exception) -> str:
+    """
+    Describes an error raised while an output of a model is validated or processed,
+    without the values of the output that the error was raised for, so that it can
+    be logged: the output can hold text of the document, e.g. in an extracted value,
+    which does not belong in the logs of the calling code.
+
+    A ``ValidationError`` of pydantic is described by the location and the message
+    of each of its errors, i.e. without the input of each error that its text
+    gives. The messages of the validators of the framework that check the values
+    of a model's output do not give the values either. Any other error is described
+    by its text.
+
+    :param error: The error to describe.
+    :type error: Exception
+    :return: The description of the error.
+    :rtype: str
+    """
+    if not isinstance(error, pydantic.ValidationError):
+        return str(error)
+    descriptions: list[str] = []
+    for details in error.errors(
+        include_url=False, include_context=False, include_input=False
+    ):
+        location = ".".join(str(part) for part in details["loc"])
+        message = details["msg"]
+        descriptions.append(f"`{location}`: {message}" if location else message)
+    return "; ".join(descriptions)
 
 
 def _validate_parsed_llm_output(
@@ -783,7 +1382,9 @@ def _validate_parsed_llm_output(
     """
 
     if parsed_json is None:
-        logger.error("Error when validating parsed JSON: parsed_json is None")
+        logger.error(
+            "LLM output is not JSON: it cannot be parsed as a JSON array or object"
+        )
         return None
 
     validation_context = {}
@@ -809,7 +1410,10 @@ def _validate_parsed_llm_output(
     try:
         validation_model.model_validate(parsed_json, context=validation_context)
     except ValueError as e:
-        logger.error(f"Error when using validation model {validation_model}: {e}")
+        logger.error(
+            f"LLM output does not match the answer format: "
+            f"{_describe_error_without_values(e)}"
+        )
         return None
 
     return parsed_json
@@ -824,7 +1428,10 @@ def _load_sat_model(model_id: SaTModelId = "sat-3l-sm") -> SaT:
         The identifier of the SaT model. Defaults to "sat-3l-sm".
         Can be:
         - A standard SaT model ID (e.g., "sat-3l-sm")
-        - A local path to a SaT model directory (as a string or Path object)
+        - A local path to a SaT model directory (as a string or Path object).
+          If the directory also has the tokenizer of the model (tokenizer.json),
+          the model is loaded without network access. Otherwise, the tokenizer
+          is downloaded from Hugging Face, or read from its cache.
 
     :return:
         An instance of the SaT model associated with the given `model_id`.
@@ -832,7 +1439,7 @@ def _load_sat_model(model_id: SaTModelId = "sat-3l-sm") -> SaT:
     :raises ValueError:
         If the provided path doesn't exist or is not a directory.
     :raises RuntimeError:
-        If the provided path exists but does not contain a valid SaT model.
+        If the provided path exists but the SaT model cannot be loaded from it.
     """
     # Convert Path object to string if needed
     if isinstance(model_id, Path):
@@ -864,23 +1471,181 @@ def _load_sat_model(model_id: SaTModelId = "sat-3l-sm") -> SaT:
     else:
         logger.info(f"Loading SaT model {model_id}...")
 
+    # A local model is loaded with the tokenizer in its directory, if it has one.
+    # Otherwise, wtpsplit-lite takes the tokenizer from Hugging Face, also for
+    # a local model, i.e. a local model alone would not load without network access
+    local_tokenizer_path = None
+    if is_local_path:
+        tokenizer_path = Path(model_id) / "tokenizer.json"
+        if tokenizer_path.is_file():
+            local_tokenizer_path = tokenizer_path
+
+    # wtpsplit-lite is imported when a SaT model is first needed: with ONNX Runtime
+    # and NumPy, its import takes about as long as that of the rest of the framework
+    # without litellm, and a document that is segmented into paragraphs by newlines,
+    # with no sentence-level references, does not need it
+    from wtpsplit_lite import SaT
+
     # Attempt to load the model
     try:
-        model = SaT(model_id)
+        if local_tokenizer_path is not None:
+            model = SaT(model_id, tokenizer_name_or_path=local_tokenizer_path)
+        else:
+            model = SaT(model_id)
         logger.info("SaT model loaded successfully.")
         return model
     except Exception as e:
         if is_local_path:
             # If it's a local path that exists but isn't a valid SaT model
             logger.error(f"Failed to load SaT model from path '{model_id}': {e}")
+            tokenizer_note = (
+                ""
+                if local_tokenizer_path is not None
+                else ", or the tokenizer of the model, which is taken from Hugging Face "
+                "as the directory has no tokenizer.json, could not be loaded"
+            )
             raise RuntimeError(
-                f"The directory at '{model_id}' exists but does not contain a valid SaT model. "
-                f"Error: {e}"
+                f"The directory at '{model_id}' exists but does not contain a valid SaT model"
+                f"{tokenizer_note}. Error: {e}"
             ) from e
         else:
             # For standard model IDs or other errors
             logger.error(f"Failed to load SaT model '{model_id}': {e}")
             raise
+
+
+def _get_sat_model(model_id: SaTModelId = "sat-3l-sm") -> SaT:
+    """
+    Returns the SaT model with the given ID or path: the one that is loaded, i.e.
+    kept for the documents that follow the one it was used for last, or in use,
+    e.g. by a segmentation in another thread, or a new one, which it loads.
+
+    The model is then kept as the one used last, in place of the one kept before,
+    which is released unless it is in use: documents processed one after another
+    load their model once, while the memory of at most one model is kept between
+    them. The documents segmented at the same time share one model, rather than
+    each loading a model of its own. Threads that need the same model at the same
+    time load it once: they wait for the one that loads it, while the threads
+    that need other models do not.
+
+    :param model_id: The ID of the SaT model or the path of a folder with one,
+        as for ``_load_sat_model()``. Defaults to "sat-3l-sm".
+    :type model_id: SaTModelId
+    :return: The SaT model.
+    :rtype: SaT
+    """
+    key = _get_sat_model_key(model_id)
+    with _SAT_MODELS_LOCK:
+        model = _SAT_MODELS_IN_USE.get(key)
+        if model is not None:
+            _keep_sat_model(key, model)
+            return model
+        loading_lock = _SAT_MODEL_LOADING_LOCKS.setdefault(key, threading.Lock())
+    # The model is loaded under a lock of its own, so that the threads that need
+    # other models, e.g. one that is in use, do not wait for it, which can take
+    # minutes when the model is downloaded
+    with loading_lock:
+        with _SAT_MODELS_LOCK:
+            # Loaded by another thread while this one waited
+            model = _SAT_MODELS_IN_USE.get(key)
+        if model is None:
+            model = _load_sat_model(model_id)
+        with _SAT_MODELS_LOCK:
+            _SAT_MODELS_IN_USE[key] = model
+            _keep_sat_model(key, model)
+    return model
+
+
+def _keep_sat_model(key: str, model: SaT) -> None:
+    """
+    Keeps the SaT model loaded as the one used last, in place of the one kept
+    before, if another, which is released unless it is in use. To be called with
+    ``_SAT_MODELS_LOCK`` held.
+
+    :param key: The key of the model (see ``_get_sat_model_key()``).
+    :type key: str
+    :param model: The model.
+    :type model: SaT
+    :return: None
+    :rtype: None
+    """
+    if _KEPT_SAT_MODEL.get(key) is not model:
+        _KEPT_SAT_MODEL.clear()
+        _KEPT_SAT_MODEL[key] = model
+
+
+def _release_sat_model() -> None:
+    """
+    Releases the SaT model that is kept loaded for the documents that follow
+    the one it was used for last (see ``_get_sat_model()``). A model that is in
+    use, e.g. by a segmentation in another thread, is released when it is no
+    longer used. A document that needs a model then loads it again.
+
+    :return: None
+    :rtype: None
+    """
+    with _SAT_MODELS_LOCK:
+        _KEPT_SAT_MODEL.clear()
+
+
+def _get_sat_model_key(model_id: SaTModelId) -> str:
+    """
+    Returns what tells a SaT model from the others in ``_get_sat_model()``: the ID
+    of a standard model, or the absolute path of a folder with a model, with
+    symbolic links resolved and, on Windows, the case of the letters folded.
+
+    The same folder thus gets the same key in whatever form its path is given,
+    e.g. relative or absolute, with a trailing separator or a symbolic link,
+    while the same relative path gets another key when the current directory has
+    changed, as it is then the path of another folder.
+
+    :param model_id: The ID of the SaT model or the path of a folder with one.
+    :type model_id: SaTModelId
+    :return: The key of the model.
+    :rtype: str
+    """
+    model_id = str(model_id)
+    if model_id in get_args(StandardSaTModelId):
+        # As in `_load_sat_model()`, such an ID is that of a standard model
+        return model_id
+    return os.path.normcase(os.path.realpath(model_id))
+
+
+def _split_into_sentences(model: SaT, texts: list[str]) -> list[list[str]]:
+    """
+    Splits each of the texts, e.g. those of the paragraphs of a document, into
+    sentences with a SaT model.
+
+    The model pads each text of a batch to the longest text of the batch, up to
+    its block size of 512 tokens, and runs on the padding as well. The texts are
+    therefore passed to it sorted by length, in batches of their own
+    (``_SAT_BATCH_SIZE``), so that the texts of a batch are of about the same
+    length. Passed in their order, the texts were padded to the longest text of
+    each 1,000, which for the paragraphs of a long document, most of them short,
+    took about ten times as long. The sentences are the same: each text is split
+    into the same chunks of the input of the model either way, and the padding
+    is masked.
+
+    :param model: The SaT model.
+    :type model: SaT
+    :param texts: The texts.
+    :type texts: list[str]
+    :return: The sentences of each text, in the order of the texts.
+    :rtype: list[list[str]]
+    """
+    order = sorted(range(len(texts)), key=lambda position: len(texts[position]))
+    sentences_of_texts: list[list[str]] = [[] for _ in texts]
+    for position, sentences in zip(
+        order,
+        model.split(
+            [texts[position] for position in order],
+            batch_size=_SAT_BATCH_SIZE,
+            outer_batch_size=_SAT_BATCH_SIZE,
+        ),
+        strict=True,
+    ):
+        sentences_of_texts[position] = sentences
+    return sentences_of_texts
 
 
 def _group_instances_by_fields(
@@ -901,6 +1666,26 @@ def _group_instances_by_fields(
         grouped_dict[key].append(instance)
     # Return the grouped instances as a list of lists
     return list(grouped_dict.values())
+
+
+def _get_distinct_instances(instances: Sequence[InstanceT]) -> list[InstanceT]:
+    """
+    Returns the given aspects or concepts without the repeated ones, i.e. each of
+    them once, in the order in which they are first given.
+
+    An aspect or a concept that is passed to an extraction method more than once
+    is extracted once: it would otherwise be listed in a prompt several times and
+    get the items of each listing, or be processed in several calls at once.
+
+    :param instances: The aspects or concepts, possibly with repeated ones.
+    :type instances: Sequence[_Aspect] | Sequence[_Concept]
+    :return: The distinct aspects or concepts.
+    :rtype: list[_Aspect] | list[_Concept]
+    """
+    distinct_instances: dict[str, InstanceT] = {}
+    for instance in instances:
+        distinct_instances.setdefault(instance.unique_id, instance)
+    return list(distinct_instances.values())
 
 
 def _is_json_serializable(data: Any) -> bool:
@@ -926,27 +1711,53 @@ def _is_json_serializable(data: Any) -> bool:
     return True
 
 
+def _are_paragraphs_in_text_in_order(
+    paragraphs: list[_Paragraph], document_text: str
+) -> bool:
+    """
+    Returns whether the texts of the paragraphs are found in the document text one
+    after another, in the order of the paragraphs and without overlapping.
+
+    Paragraphs that are found so pass ``_check_paragraphs_match_in_text()`` and
+    ``_check_paragraphs_ordering_in_text()``, as well as the matching of
+    the segmented paragraphs in the text of a document. Each of those looks for
+    a paragraph from the start of the text, i.e. takes time proportional to
+    the number of the paragraphs times the length of the text, which adds up to
+    seconds for a long document. This check looks for a paragraph from the end of
+    the previous one, i.e. reads the text once, so the others are needed only to
+    report the paragraphs that fail it.
+
+    :param paragraphs: The paragraphs, in the order of the document.
+    :type paragraphs: list[_Paragraph]
+    :param document_text: The text of the document.
+    :type document_text: str
+    :return: Whether the paragraphs are found in the text in their order.
+    :rtype: bool
+    """
+    position = 0
+    for paragraph in paragraphs:
+        found_at = document_text.find(paragraph.raw_text, position)
+        if found_at == -1:
+            return False
+        position = found_at + len(paragraph.raw_text)
+    return True
+
+
 def _check_paragraphs_match_in_text(
-    paragraphs: list[_Paragraph], document_text: str, text_mode: TextMode
+    paragraphs: list[_Paragraph], document_text: str
 ) -> list[_Paragraph]:
     """
-    Check that all relevant paragraph texts exist in the given document text.
+    Check that all paragraph texts exist in the given document text.
 
     :param paragraphs: List of paragraph objects to check
     :param document_text: The document text to search in
-    :param text_mode: Type of text being checked ('raw' or 'markdown')
     :return: List of unmatched paragraphs
     """
-    if text_mode == "raw":
-        return [p for p in paragraphs if p.raw_text not in document_text]
-    elif text_mode == "markdown":
-        return [p for p in paragraphs if p._md_text and p._md_text not in document_text]
-    else:
-        raise ValueError(f"Unknown text_mode: {text_mode}")
+    return [p for p in paragraphs if p.raw_text not in document_text]
 
 
 def _check_paragraphs_ordering_in_text(
-    paragraphs: list[_Paragraph], document_text: str, text_mode: TextMode
+    paragraphs: list[_Paragraph], document_text: str
 ) -> None:
     """
     Check that paragraphs are ordered according to their appearance in document text.
@@ -954,7 +1765,6 @@ def _check_paragraphs_ordering_in_text(
 
     :param paragraphs: List of paragraph objects to check ordering for
     :param document_text: The document text to check ordering in
-    :param text_mode: Type of text being checked ('raw' or 'markdown')
     :raises ValueError: If paragraphs are not ordered correctly
     """
     if len(paragraphs) <= 1:
@@ -962,17 +1772,8 @@ def _check_paragraphs_ordering_in_text(
 
     current_search_pos = 0
     for i in range(len(paragraphs) - 1):
-        current_para_text = (
-            paragraphs[i].raw_text if text_mode == "raw" else paragraphs[i]._md_text
-        )
-        next_para_text = (
-            paragraphs[i + 1].raw_text
-            if text_mode == "raw"
-            else paragraphs[i + 1]._md_text
-        )
-
-        if not current_para_text or not next_para_text:
-            continue
+        current_para_text = paragraphs[i].raw_text
+        next_para_text = paragraphs[i + 1].raw_text
 
         # Find current paragraph starting from the current search position
         current_pos = document_text.find(current_para_text, current_search_pos)
@@ -990,6 +1791,6 @@ def _check_paragraphs_ordering_in_text(
             next_pos = document_text.find(next_para_text)
             if next_pos < current_search_pos:
                 raise ValueError(
-                    f"Paragraphs are not ordered according to their appearance "
-                    f"in the document's {text_mode} text."
+                    "Paragraphs are not ordered according to their appearance "
+                    "in the document's raw text."
                 )

@@ -1,21 +1,5 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:image: https://contextgem.dev/_static/docs_preview_image_rating_concept.png
+.. meta::
+   :description: How to rate a document or an aspect on a numerical scale that you define with RatingConcept.
 
 RatingConcept
 ==============
@@ -44,22 +28,16 @@ This concept type is particularly valuable for generating evaluative information
 💻 Usage Example
 ------------------
 
-Here's a simple example of how to use ``RatingConcept`` to extract a product rating:
+Here's a simple example of how to use :class:`~contextgem.public.concepts.RatingConcept` to extract a product rating:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/rating_concept/rating_concept.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/rating_concept/rating_concept.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 
 ⚙️ Parameters
 --------------
 
-When creating a ``RatingConcept``, you can specify the following parameters:
+When creating a :class:`~contextgem.public.concepts.RatingConcept`, you can specify the following parameters:
 
 .. list-table::
    :widths: 20 15 15 50
@@ -80,19 +58,23 @@ When creating a ``RatingConcept``, you can specify the following parameters:
    * - ``rating_scale``
      - ``tuple[int, int]``
      - (Required)
-     - Defines the boundaries for valid ratings as a tuple of (start, end) values (e.g., ``(1, 5)`` for a 1-5 star rating, or ``(0, 100)`` for a percentage-based evaluation). This parameter establishes the numerical range within which all ratings must fall, ensuring consistency across evaluations.
-   * - ``llm_role``
+     - Defines the boundaries for valid ratings as a tuple of (start, end) values (e.g., ``(1, 5)`` for a 1-5 star rating, or ``(0, 100)`` for a percentage-based evaluation with an LLM). This parameter establishes the numerical range within which all ratings must fall, ensuring consistency across evaluations. The start must be 0 or more, and the end greater than the start. A decision model accepts only as many levels as ``litellm`` allows in a question, and rejects a larger scale with ``ValueError`` before any request is sent (see :ref:`decision-models-limits-label`).
+   * - ``model_role``
+     - ``str | None``
+     - ``None``
+     - The role label of the model that extracts the concept when a model group is used: the concept is routed to the model in the group with the same ``role``. With the default ``None``, the concept is routed to the model without a role. Ignored when a single model is used, as it extracts every concept it is given. For more details, see :ref:`model-roles-label`.
+   * - ``modality``
      - ``str``
-     - ``"extractor_text"``
-     - The role of the LLM responsible for extracting the concept. Available values: ``"extractor_text"``, ``"reasoner_text"``, ``"extractor_vision"``, ``"reasoner_vision"``. For more details, see :ref:`llm-roles-label`.
+     - ``"text"``
+     - The document content the concept is extracted from. Available values: ``"text"``, ``"image"``, ``"multimodal"`` (text and/or images, whichever the document has). ``"image"`` and ``"multimodal"`` are supported for document-level concepts only, and require an LLM that supports vision when the document has images. A concept with ``"image"`` cannot have ``add_references=True``. A decision model extracts from text only, and rejects ``"image"`` and ``"multimodal"`` with ``ValueError`` before any request is sent (see :ref:`decision-models-supported-label`). For more details, see :ref:`concept-modality-label`.
    * - ``add_justifications``
      - ``bool``
      - ``False``
-     - Whether to include justifications for extracted items. Justifications provide explanations of why the LLM assigned specific rating values and the reasoning behind the evaluation, which is especially useful for understanding the factors that influenced the rating. For example, a justification might explain that a smartphone received an 8/10 quality rating based on its premium build materials, advanced camera system, and long battery life, despite lacking expandable storage.
+     - Whether to include justifications for extracted items. Justifications provide explanations of why the LLM assigned specific rating values and the reasoning behind the evaluation, which is especially useful for understanding the factors that influenced the rating. For example, a justification might explain that a smartphone received an 8/10 quality rating based on its premium build materials, advanced camera system, and long battery life, despite lacking expandable storage. A decision model provides no justifications, and rejects ``True`` with ``ValueError`` before any request is sent (see :ref:`decision-models-supported-label`).
    * - ``justification_depth``
      - ``str``
      - ``"brief"``
-     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``.
+     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``. Concepts that differ in it, or in another of the extraction parameters, e.g. ``add_references``, are extracted in separate calls, each a request of its own (see :ref:`the extraction methods <llm-extraction-params-label>`).
    * - ``justification_max_sents``
      - ``int``
      - ``2``
@@ -100,7 +82,7 @@ When creating a ``RatingConcept``, you can specify the following parameters:
    * - ``add_references``
      - ``bool``
      - ``False``
-     - Whether to include source references for extracted items. References indicate the specific locations in the document that provided information or evidence used to determine the rating. This is particularly useful for understanding which parts of the document influenced the rating assessment, allowing to trace back evaluations to relevant content that supports the numerical value assigned.
+     - Whether to include source references for extracted items. References indicate the specific locations in the document that provided information or evidence used to determine the rating. This is particularly useful for understanding which parts of the document influenced the rating assessment, allowing to trace back evaluations to relevant content that supports the numerical value assigned. A decision model provides no references for concepts, and rejects ``True`` with ``ValueError`` before any request is sent (see :ref:`decision-models-supported-label`).
    * - ``reference_depth``
      - ``str``
      - ``"paragraphs"``
@@ -108,7 +90,7 @@ When creating a ``RatingConcept``, you can specify the following parameters:
    * - ``singular_occurrence``
      - ``bool``
      - ``False``
-     - Whether this concept is restricted to having only one extracted item. If ``True``, only a single rating will be extracted. For rating concepts, this parameter is particularly useful when you want to extract a single overall score (e.g., *"overall product quality"*) rather than identifying multiple ratings throughout the document for different aspects or features. This helps distinguish between a global evaluation versus component-specific ratings. Note that with advanced LLMs, this constraint may not be required as they can often infer the appropriate number of ratings to extract from the concept's name, description, and rating context.
+     - Whether this concept has at most one extracted item. If ``True``, at most one rating is extracted, and none if there is nothing to extract: an LLM that returns more than one is asked again, as for any other invalid data. For rating concepts, this parameter is particularly useful when you want to extract a single overall score (e.g., *"overall product quality"*) rather than identifying multiple ratings throughout the document for different features. This helps distinguish between a global evaluation versus component-specific ratings. Without it, an LLM infers the number of items from the name and the description of the concept. With a decision model (:class:`~contextgem.public.decision_models.DocumentDecisionModel`), a concept gets at most one item with or without this parameter, unless the text is sent in parts, i.e. ``max_paragraphs_to_analyze_per_call`` is passed to the extraction method: a decision model then returns an item for each part, and rejects a concept with ``singular_occurrence=True`` with ``ValueError`` before any request is sent. See :ref:`sending a long text in parts <decision-models-parts-label>`.
    * - ``custom_data``
      - ``dict``
      - ``{}``
@@ -121,16 +103,10 @@ When creating a ``RatingConcept``, you can specify the following parameters:
 🔍 References and Justifications for Extraction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-When extracting a :class:`~contextgem.public.concepts.RatingConcept`, it's often useful to include justifications to understand the reasoning behind the score:
+When extracting a :class:`~contextgem.public.concepts.RatingConcept`, it's often useful to include justifications, to understand the reasoning behind the score, and references to the text that informed it:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/rating_concept/refs_and_justifications.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/rating_concept/refs_and_justifications.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 ⭐⭐ Multiple Rating Categories
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -140,17 +116,11 @@ You can extract multiple rating categories from a document by creating separate 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/rating_concept/multiple_ratings.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/rating_concept/multiple_ratings.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 
 📊 Extracted Items
 --------------------
 
-When a :class:`~contextgem.public.concepts.RatingConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item is an instance of the ``_IntegerItem`` class with the following attributes:
+When a :class:`~contextgem.public.concepts.RatingConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item has the following attributes:
 
 .. list-table::
    :widths: 20 20 60
@@ -165,18 +135,27 @@ When a :class:`~contextgem.public.concepts.RatingConcept` is extracted, it is po
    * - ``justification``
      - str
      - Explanation of why this rating was extracted (only if ``add_justifications=True``)
+   * - ``probabilities``
+     - dict[int, float]
+     - Probability of each integer of the rating scale, e.g. ``{1: 0.05, 2: 0.25, 3: 0.7}`` (only if the concept is extracted by a decision model, ``None`` otherwise; see :ref:`decision-models-probabilities-label`)
    * - ``reference_paragraphs``
      - list[:class:`~contextgem.public.paragraphs.Paragraph`]
      - List of paragraph objects that influenced the rating determination (only if ``add_references=True``)
    * - ``reference_sentences``
      - list[:class:`~contextgem.public.sentences.Sentence`]
      - List of sentence objects that influenced the rating determination (only if ``add_references=True`` and ``reference_depth="sentences"``)
+   * - ``reference_page_numbers``
+     - list[int]
+     - Numbers of the pages that the reference paragraphs and sentences are on, e.g. in a document created from a file converted with Docling (see :doc:`../documents/docling`) (only if ``add_references=True``). Empty if the references have no page numbers
+
+.. note::
+   To find the position of a reference paragraph or sentence in the document, e.g. to cite it or to retrieve its surrounding context, see :ref:`locating-paras-and-sents`.
 
 
 💡 Best Practices
 -------------------
 
-- Create descriptive names for your rating concepts that clearly indicate what aspect is being evaluated (e.g., *"Product Usability Rating"* rather than just *"Rating"*).
+- Create descriptive names for your rating concepts that clearly indicate what is being evaluated (e.g., *"Product Usability Rating"* rather than just *"Rating"*).
 - Enhance extraction quality by including clear definitions of what each point on the scale represents in your concept description (e.g., *"1 = poor, 3 = average, 5 = excellent"*).
 - Provide specific evaluation criteria in your concept description to guide the LLM's assessment process. For example, when rating software usability, specify that factors like interface intuitiveness, learning curve, and navigation efficiency should be considered.
 - Enable justifications (using ``add_justifications=True``) when you need to understand the reasoning behind a rating, which is particularly valuable for evaluations that involve complex criteria where the rationale may not be immediately obvious from the score alone.

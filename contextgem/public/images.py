@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module for handling document images.
@@ -47,19 +32,31 @@ class Image(_Image):
         ``image_to_base64()`` from ``contextgem.public.utils`` can be used to
         encode images to base64.
     :vartype base64_data: str
+    :ivar custom_data: A dictionary for data of your own about the image, e.g. the ID
+        that your application has for it. ``Document.from_docling()`` stores where
+        the image comes from under the key ``"docling"``. Must be JSON-serializable.
+        Not sent to the models, and kept when the image is serialized or cloned.
+        Defaults to an empty dict.
+    :vartype custom_data: dict[str, Any]
+    :ivar unique_id: The unique ID of the image, a ULID assigned when the image is
+        created. Read-only. Kept when the image is serialized or cloned, i.e. a restored
+        or cloned image has the ID of the original.
+    :vartype unique_id: str
 
     Note:
         - Attached to documents:
             An image must be attached to a document. A document can have multiple images.
 
         - Extraction types:
-            Only concept extraction is supported for images. Use LLM with role ``"extractor_vision"``
-            or ``"reasoner_vision"`` to extract concepts from images.
+            Only document-level concept extraction is supported for images. Set
+            ``modality="image"`` or ``modality="multimodal"`` on a concept to extract it
+            from images, and use an LLM that supports vision.
 
     Example:
         .. literalinclude:: ../../../dev/usage_examples/docstrings/images/def_image.py
             :language: python
             :caption: Image definition
-    """
 
-    pass
+        .. The example above is not in the installed package. It is shown at
+           https://contextgem.shcherbak.ai/api/images/index.html.md
+    """

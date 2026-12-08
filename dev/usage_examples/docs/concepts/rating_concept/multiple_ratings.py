@@ -54,10 +54,8 @@ doc.add_concepts([atmosphere_rating, food_rating, service_rating, value_rating])
 
 # Configure DocumentLLM with your API parameters
 llm = DocumentLLM(
-    model="azure/gpt-4.1",
-    api_key=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_KEY"),
-    api_version=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_VERSION"),
-    api_base=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_BASE"),
+    model="openai/gpt-6-luna",
+    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
 )
 
 # Extract all concepts from the document
@@ -69,8 +67,12 @@ for concept in extracted_concepts:
     if concept.extracted_items:
         print(f"{concept.name}: {concept.extracted_items[0].value}/5")
 
-# Calculate and print overall average rating
-average_rating = sum(
-    concept.extracted_items[0].value for concept in extracted_concepts
-) / len(extracted_concepts)
-print(f"\nOverall Rating: {average_rating:.1f}/5")
+# Calculate and print overall average rating of the extracted ratings
+ratings = [
+    concept.extracted_items[0].value
+    for concept in extracted_concepts
+    if concept.extracted_items
+]
+if ratings:
+    average_rating = sum(ratings) / len(ratings)
+    print(f"\nOverall Rating: {average_rating:.1f}/5")

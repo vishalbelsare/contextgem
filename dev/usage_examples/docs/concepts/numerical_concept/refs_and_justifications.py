@@ -29,7 +29,7 @@ total_revenue_concept = NumericalConcept(
     justification_max_sents=4,  # Maximum number of sentences for justification
     add_references=True,
     reference_depth="paragraphs",  # Reference specific paragraphs
-    singular_occurrence=True,  # Ensure that the data is merged into a single item
+    singular_occurrence=True,  # Extract a single item, i.e. the total
 )
 
 # Attach the concept to the document
@@ -37,10 +37,8 @@ doc.add_concepts([total_revenue_concept])
 
 # Configure DocumentLLM with your API parameters
 llm = DocumentLLM(
-    model="azure/o4-mini",
-    api_key=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_KEY"),
-    api_version=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_VERSION"),
-    api_base=os.getenv("CONTEXTGEM_AZURE_OPENAI_API_BASE"),
+    model="openai/gpt-6-luna",
+    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
 )
 
 # Extract the concept

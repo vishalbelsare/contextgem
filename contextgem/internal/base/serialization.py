@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module providing serialization and deserialization functionality for document instances.
@@ -30,14 +15,15 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from contextvars import ContextVar
 from copy import deepcopy
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 from aiolimiter import AsyncLimiter
-from pydantic import BaseModel, field_validator
-from typing_extensions import Self
+from pydantic import BaseModel
 
 from contextgem.internal.loggers import logger
 from contextgem.internal.registry import _resolve_public_type
@@ -47,7 +33,7 @@ from contextgem.internal.typings.types_to_strings import _serialize_type_hint
 
 
 if TYPE_CHECKING:
-    from contextgem.internal.data_models import _LLMCost
+    from contextgem.internal.data_models import _ModelCost
 
 
 # Public attrs
@@ -59,12 +45,14 @@ KEY_EXAMPLES_PUBLIC = "examples"
 KEY_IMAGES_PUBLIC = "images"
 KEY_PARAGRAPHS_PUBLIC = "paragraphs"
 KEY_SENTENCES_PUBLIC = "sentences"
-# LLM attrs
+KEY_PROBABILITIES_PUBLIC = "probabilities"
+# Model attrs
 KEY_API_KEY_PUBLIC = "api_key"  # always redacted
 KEY_API_BASE_PUBLIC = "api_base"  # always redacted
-KEY_LLM_FALLBACK_PUBLIC = "fallback_llm"
-KEY_LLM_PRICING_PUBLIC = "pricing_details"
-KEY_LLMS_PUBLIC = "llms"
+KEY_FALLBACK_MODELS_PUBLIC = "fallback_models"
+KEY_MODEL_PRICING_PUBLIC = "pricing_details"
+KEY_MODELS_PUBLIC = "models"
+KEY_TOOLS_PUBLIC = "tools"
 
 # Private attrs
 KEY_UNIQUE_ID_PRIVATE = "_unique_id"
@@ -73,14 +61,50 @@ KEY_REFERENCE_PARAGRAPHS_PRIVATE = "_reference_paragraphs"
 KEY_REFERENCE_SENTENCES_PRIVATE = "_reference_sentences"
 KEY_IS_PROCESSED_PRIVATE = "_is_processed"
 KEY_NESTING_LEVEL_PRIVATE = "_nesting_level"
-KEY_MD_TEXT_PRIVATE = "_md_text"
-KEY_LLM_SUPPORTS_VISION_PRIVATE = "_supports_vision"
-KEY_LLM_SUPPORTS_REASONING_PRIVATE = "_supports_reasoning"
 KEY_CLASS_PRIVATE = "__class__"
-# LLM attrs
+# Model attrs
 KEY_ASYNC_LIMITER_PRIVATE = "_async_limiter"
-KEY_LLM_USAGE_PRIVATE = "_usage"
-KEY_LLM_COST_PRIVATE = "_cost"
+KEY_MODEL_USAGE_PRIVATE = "_usage"
+KEY_MODEL_COST_PRIVATE = "_cost"
+KEY_PRIVATE_ATTRS_INITIALIZED_PRIVATE = "_private_attrs_initialized"
+# Chat message attrs
+KEY_TIME_CREATED_PRIVATE = "_time_created"
+KEY_RESPONSE_SUCCEEDED_PRIVATE = "_response_succeeded"
+# Chat session attrs
+KEY_MESSAGES_PRIVATE = "_messages"
+
+
+# Private attrs whose validation lives on a public property of the same name
+# (without the leading underscore). During deserialization these are assigned
+# through the public property setter so that its validation (e.g. element-type
+# and uniqueness checks) runs, instead of writing the backing attribute directly
+# and silently bypassing those invariants.
+_PRIVATE_ATTR_PUBLIC_PROPERTY: dict[str, str] = {
+    KEY_EXTRACTED_ITEMS_PRIVATE: "extracted_items",
+    KEY_REFERENCE_PARAGRAPHS_PRIVATE: "reference_paragraphs",
+    KEY_REFERENCE_SENTENCES_PRIVATE: "reference_sentences",
+}
+
+# Set while an instance is being created from its serialized data, for the
+# validation that cannot be applied to such data (see the function below)
+_DESERIALIZATION_IN_PROGRESS: ContextVar[bool] = ContextVar(
+    "_DESERIALIZATION_IN_PROGRESS", default=False
+)
+
+
+def _is_deserialization_in_progress() -> bool:
+    """
+    Checks whether an instance is currently being created from its serialized data.
+
+    Serialized data is the data of an instance that was valid when it was serialized,
+    but not all of that data is serialized, e.g. the API credentials of a model are
+    removed. The validation that relies on the removed data gives a wrong result
+    for the serialized data, and is to be skipped while such data is deserialized.
+
+    :return: True if called while an instance is being deserialized, False otherwise.
+    :rtype: bool
+    """
+    return _DESERIALIZATION_IN_PROGRESS.get()
 
 
 class _InstanceSerializer(BaseModel):
@@ -90,7 +114,7 @@ class _InstanceSerializer(BaseModel):
     This class serves as a foundation for converting document objects between their native Python
     representation and serialized formats like dictionaries and JSON. It implements common
     serialization and deserialization logic that can be inherited by various document components
-    and LLMs.
+    and models.
     """
 
     def to_dict(self) -> dict[str, Any]:
@@ -101,22 +125,37 @@ class _InstanceSerializer(BaseModel):
         - All public attributes
         - Special handling for specific public and private attributes
 
-        When an LLM or LLM group is serialized, its API credentials and usage/cost stats are removed.
+        When a model or model group is serialized, its API credentials and usage/cost stats are removed.
 
         :return: A dictionary representation of the current object with all necessary data for serialization
         :rtype: dict[str, Any]
         """
 
-        from contextgem.internal.base.llms import _DocumentLLM, _DocumentLLMGroup
-        from contextgem.internal.data_models import _LLMCost, _LLMUsage
+        from contextgem.internal.base.llms import _DocumentLLM
+        from contextgem.internal.base.models import _DocumentModel, _DocumentModelGroup
+        from contextgem.internal.data_models import _ModelCost, _ModelUsage
 
-        if isinstance(self, _DocumentLLM | _DocumentLLMGroup):
+        if isinstance(self, _DocumentModel | _DocumentModelGroup):
+            # A model of another kind than an LLM is named by its kind
+            serialized_instance = (
+                "LLM/model group"
+                if isinstance(self, _DocumentLLM | _DocumentModelGroup)
+                else self._kind_name
+            )
             logger.info(
-                "API credentials and usage/cost stats are removed from the serialized LLM/LLM group."
+                f"API credentials and usage/cost stats are removed from the serialized {serialized_instance}."
             )
 
         # Start with normal public fields serialization
         base_dict = super().model_dump()
+        if isinstance(self, _DocumentModel):
+            # The API key of a model is excluded from that serialization (see
+            # the field). The serialized data has the key as not set, in the place
+            # of the field, as it has the API base (see below).
+            base_dict = {
+                key: None if key == KEY_API_KEY_PUBLIC else base_dict[key]
+                for key in type(self).model_fields
+            }
 
         # Transform relevant public attributes
         for key in base_dict:
@@ -129,7 +168,8 @@ class _InstanceSerializer(BaseModel):
                 KEY_IMAGES_PUBLIC,
                 KEY_PARAGRAPHS_PUBLIC,
                 KEY_SENTENCES_PUBLIC,
-                KEY_LLMS_PUBLIC,
+                KEY_MODELS_PUBLIC,
+                KEY_FALLBACK_MODELS_PUBLIC,
             ]:
                 base_dict[key] = [i.to_dict() for i in val]
 
@@ -138,22 +178,36 @@ class _InstanceSerializer(BaseModel):
                 base_dict[key] = self._serialize_structure_dict(val)
 
             elif key == KEY_RATING_SCALE_PUBLIC:
-                # Handle both RatingScale (deprecated, will be removed in v1.0.0)
-                # objects and tuples
-                if hasattr(val, "to_dict"):
-                    # It's a RatingScale (deprecated, will be removed in v1.0.0) object
-                    base_dict[key] = val.to_dict()
-                else:
-                    # It's a tuple, convert to list for JSON serialization
-                    base_dict[key] = list(val)
+                # Convert the tuple to a list for JSON serialization
+                base_dict[key] = list(val)
 
-            elif key in [KEY_LLM_FALLBACK_PUBLIC, KEY_LLM_PRICING_PUBLIC]:
+            elif key == KEY_PROBABILITIES_PUBLIC:
+                # Convert the dict of an extracted item to a list of pairs for
+                # JSON serialization, only when provided
+                base_dict[key] = (
+                    self._serialize_probabilities(val) if val is not None else val
+                )
+
+            elif key == KEY_MODEL_PRICING_PUBLIC:
                 # Serialize only when provided
                 base_dict[key] = val.to_dict() if val is not None else val
 
             elif key in [KEY_API_KEY_PUBLIC, KEY_API_BASE_PUBLIC]:
-                # Reset API credentials when LLM is serialized
+                # Reset API credentials when model is serialized
                 base_dict[key] = None
+
+            elif key == KEY_TOOLS_PUBLIC and isinstance(self, _DocumentLLM):
+                # The functions passed as tools cannot be serialized: the tool
+                # definitions generated from them are stored instead. When the LLM
+                # is deserialized, the functions are found by the names of the tools.
+                base_dict[key] = (
+                    [
+                        registration["definition"]
+                        for registration in self._tool_registry.values()
+                    ]
+                    if val is not None
+                    else None
+                )
 
         # Include relevant private attributes
         for key in self.__private_attributes__:
@@ -163,6 +217,7 @@ class _InstanceSerializer(BaseModel):
                 KEY_EXTRACTED_ITEMS_PRIVATE,
                 KEY_REFERENCE_PARAGRAPHS_PRIVATE,
                 KEY_REFERENCE_SENTENCES_PRIVATE,
+                KEY_MESSAGES_PRIVATE,
             ]:
                 base_dict[key] = [i.to_dict() for i in val]
 
@@ -170,9 +225,7 @@ class _InstanceSerializer(BaseModel):
                 KEY_UNIQUE_ID_PRIVATE,
                 KEY_IS_PROCESSED_PRIVATE,
                 KEY_NESTING_LEVEL_PRIVATE,
-                KEY_MD_TEXT_PRIVATE,
-                KEY_LLM_SUPPORTS_VISION_PRIVATE,
-                KEY_LLM_SUPPORTS_REASONING_PRIVATE,
+                KEY_PRIVATE_ATTRS_INITIALIZED_PRIVATE,
             ]:
                 base_dict[key] = val
 
@@ -183,15 +236,30 @@ class _InstanceSerializer(BaseModel):
                     "time_period": val.time_period,
                 }
 
-            elif key == KEY_LLM_USAGE_PRIVATE:
-                # Reset usage stats when LLM is serialized
-                base_dict[key] = _LLMUsage().to_dict()
+            elif key == KEY_MODEL_USAGE_PRIVATE:
+                # Reset usage stats when model is serialized
+                base_dict[key] = _ModelUsage().to_dict()
 
-            elif key == KEY_LLM_COST_PRIVATE:
-                # Reset cost stats when LLM is serialized
-                cost_dict = _LLMCost().to_dict()
+            elif key == KEY_MODEL_COST_PRIVATE:
+                # Reset cost stats when model is serialized
+                cost_dict = _ModelCost().to_dict()
                 # Convert Decimal objects to floats in the cost dictionary
                 base_dict[key] = self._convert_decimal_to_float(cost_dict)
+
+            elif key == KEY_TIME_CREATED_PRIVATE:
+                # Relevant for _Message instances.
+                # Convert time created to ISO format for serialization
+                base_dict[key] = val.isoformat()
+
+            elif key == KEY_RESPONSE_SUCCEEDED_PRIVATE:
+                # Relevant for _Message instances.
+                # Only serialize the value for user messages.
+                # For messages with other roles, value cannot be set
+                # (default value None will be set on instance creation).
+                if base_dict["role"] == "user":
+                    base_dict[key] = val
+                else:
+                    pass
 
         # Add class name for deserialization
         base_dict[KEY_CLASS_PRIVATE] = self.__class__.__name__
@@ -239,6 +307,65 @@ class _InstanceSerializer(BaseModel):
 
         return result
 
+    @staticmethod
+    def _serialize_probabilities(
+        probabilities: dict[bool | int | str, float],
+    ) -> list[list[bool | int | str | float]]:
+        """
+        Relevant for the serialization of the probabilities of an extracted item.
+
+        Converts the probabilities of the options to a list of [option, probability]
+        pairs, in the order of the options. The keys of a JSON object can only be
+        strings, i.e. as such keys the options ``True``, ``1`` and ``"1"`` could not
+        be told apart, while as the elements of a list they keep their types.
+
+        :param probabilities: Options mapped to their probabilities.
+        :type probabilities: dict[bool | int | str, float]
+        :return: List of [option, probability] pairs.
+        :rtype: list[list[bool | int | str | float]]
+        """
+        return [[option, probability] for option, probability in probabilities.items()]
+
+    @staticmethod
+    def _deserialize_probabilities(pairs: Any) -> dict[bool | int | str, float]:
+        """
+        Relevant for the deserialization of the probabilities of an extracted item.
+
+        Converts a list of [option, probability] pairs back to the options mapped
+        to their probabilities, with the types and the order of the options kept.
+        The probabilities are validated by the item that is created from them.
+
+        :param pairs: List of [option, probability] pairs.
+        :type pairs: Any
+        :return: Options mapped to their probabilities.
+        :rtype: dict[bool | int | str, float]
+        :raises ValueError: If the data is not a list of [option, probability] pairs,
+            if an option is not a boolean, an integer or a string, or if an option
+            is repeated.
+        """
+        if not isinstance(pairs, list) or not all(
+            isinstance(pair, list) and len(pair) == 2 for pair in pairs
+        ):
+            raise ValueError(
+                "Serialized probabilities must be a list of [option, probability] "
+                f"pairs. Got: {pairs!r}"
+            )
+        probabilities: dict[bool | int | str, float] = {}
+        for option, probability in pairs:
+            if not isinstance(option, bool | int | str):
+                raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
+                    "An option in serialized probabilities must be a boolean, "
+                    f"an integer or a string. Got: {option!r}"
+                )
+            # The options that are equal as dict keys, e.g. `True` and `1`,
+            # cannot be restored as separate options
+            if option in probabilities:
+                raise ValueError(
+                    f"Serialized probabilities repeat the option {option!r}."
+                )
+            probabilities[option] = probability
+        return probabilities
+
     def _convert_decimal_to_float(self, obj: Any) -> Any:
         """
         Recursively converts Decimal objects to floats for JSON serialization.
@@ -280,19 +407,18 @@ class _InstanceSerializer(BaseModel):
         :type file_path: str | Path
         :return: None
         :raises ValueError: If the file path doesn't end with '.json'.
-        :raises RuntimeError: If there's an error during the file writing process.
+        :raises OSError: If the file cannot be written, e.g. its directory does not
+            exist. The error is the one raised by the file operation, e.g.
+            ``FileNotFoundError`` or ``PermissionError``.
         """
         # Convert to Path for consistent handling
         path_obj = Path(file_path)
         if path_obj.suffix.lower() != ".json":
             raise ValueError("The file path must end with '.json'")
-        try:
-            # Dump the JSON representation
-            data = self.to_dict()
-            with open(path_obj, "w", encoding="utf-8") as file:
-                json.dump(data, file, ensure_ascii=False, indent=2)
-        except Exception as e:
-            raise RuntimeError(f"Failed to save the instance to {path_obj}: {e}") from e
+        # Dump the JSON representation
+        data = self.to_dict()
+        with open(path_obj, "w", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False, indent=2)
 
     @classmethod
     def from_disk(cls, file_path: str | Path) -> Self:
@@ -308,8 +434,15 @@ class _InstanceSerializer(BaseModel):
         :type file_path: str | Path
         :return: An instance of the class populated with the data from the file.
         :rtype: Self
-        :raises ValueError: If the file path doesn't end with '.json'.
-        :raises RuntimeError: If deserialization fails.
+        :raises ValueError: If the file path doesn't end with '.json', or if the file
+            does not hold valid serialized data, e.g. it is not a valid UTF-8 text
+            (``UnicodeDecodeError``) or JSON (``json.JSONDecodeError``), or the data
+            fails validation (pydantic's ``ValidationError``). These errors are
+            subclasses of ``ValueError``.
+        :raises TypeError: If the serialized data is of another class.
+        :raises OSError: If the file cannot be read, e.g. it does not exist.
+            The error is the one raised by the file operation, e.g.
+            ``FileNotFoundError`` or ``PermissionError``.
         """
         # Convert to Path for consistent handling
         path_obj = Path(file_path)
@@ -323,9 +456,12 @@ class _InstanceSerializer(BaseModel):
             # Deserialize the JSON content into an instance
             return cls.from_json(json_data)
         except Exception as e:
-            raise RuntimeError(
-                f"Failed to load the instance from {path_obj}: {e}"
-            ) from e
+            # The error is raised as it is, so that the calling code can handle it
+            # by its type. An error of the file operation names the file itself,
+            # and an error of the content gets a note that names it.
+            if not isinstance(e, OSError):
+                e.add_note(f"Failed to load the instance from {path_obj}")
+            raise
 
     @classmethod
     def from_dict(cls, obj_dict: dict[str, Any]) -> Self:
@@ -336,21 +472,24 @@ class _InstanceSerializer(BaseModel):
         into a new instance of the class. It handles complex nested structures like aspects,
         concepts, and extracted items, properly reconstructing each component.
 
+        A deserialized model or model group has no API credentials, as they are not
+        included in the serialized data, i.e. they are to be set again.
+
         :param obj_dict: Dictionary containing the serialized object data.
         :type obj_dict: dict[str, Any]
         :return: A new instance of the class with restored attributes.
         :rtype: Self
         """
 
-        from contextgem.internal.base.data_models import _LLMPricing, _RatingScale
-        from contextgem.internal.base.llms import _DocumentLLM
-        from contextgem.internal.data_models import _LLMUsage
+        from contextgem.internal.base.data_models import _ModelPricing
+        from contextgem.internal.data_models import _ModelUsage
 
         # Create a copy of the object dict due to further modification
         obj_dict = deepcopy(obj_dict)
 
-        object_class_name = obj_dict.get(KEY_CLASS_PRIVATE)
-        del obj_dict[KEY_CLASS_PRIVATE]
+        object_class_name = obj_dict.pop(KEY_CLASS_PRIVATE, None)
+        if object_class_name is None:
+            raise ValueError("Missing class name in serialized dictionary")
         if object_class_name != cls.__name__:
             raise TypeError(f"Class {object_class_name} does not match {cls.__name__}")
 
@@ -442,33 +581,32 @@ class _InstanceSerializer(BaseModel):
                 # JsonObjectConcept structure is always converted to a dict
                 _deserialize_structure_dict(val)
             ),
-            KEY_RATING_SCALE_PUBLIC: lambda val: (
-                _resolve_public_type(_RatingScale).from_dict(val)
-                if isinstance(val, dict)
-                else tuple(val)
+            KEY_RATING_SCALE_PUBLIC: lambda val: tuple(val),
+            KEY_PROBABILITIES_PUBLIC: lambda val: (
+                cls._deserialize_probabilities(val) if val is not None else val
             ),
-            # LLM attrs
-            KEY_LLM_PRICING_PUBLIC: lambda val: (
-                _resolve_public_type(_LLMPricing).from_dict(val)
+            # Model attrs
+            KEY_MODEL_PRICING_PUBLIC: lambda val: (
+                _resolve_public_type(_ModelPricing).from_dict(val)
                 if val is not None
                 else val
             ),
-            KEY_LLM_FALLBACK_PUBLIC: lambda val: (
-                _resolve_public_type(_DocumentLLM).from_dict(val)
-                if val is not None
-                else val
-            ),
-            KEY_LLMS_PUBLIC: lambda_list_val(),
+            KEY_FALLBACK_MODELS_PUBLIC: lambda_list_val(),
+            KEY_MODELS_PUBLIC: lambda_list_val(),
             # Private attrs
             KEY_EXTRACTED_ITEMS_PRIVATE: lambda_list_val(),
             KEY_REFERENCE_PARAGRAPHS_PRIVATE: lambda_list_val(),
             KEY_REFERENCE_SENTENCES_PRIVATE: lambda_list_val(),
-            # LLM attrs
-            KEY_LLM_USAGE_PRIVATE: lambda val: _LLMUsage.from_dict(val),
-            KEY_LLM_COST_PRIVATE: lambda val: cls._convert_llm_cost_dict(val),
+            # Model attrs
+            KEY_MODEL_USAGE_PRIVATE: lambda val: _ModelUsage.from_dict(val),
+            KEY_MODEL_COST_PRIVATE: lambda val: cls._convert_model_cost_dict(val),
             KEY_ASYNC_LIMITER_PRIVATE: lambda val: AsyncLimiter(
                 max_rate=val["max_rate"], time_period=val["time_period"]
             ),
+            # Chat message attrs
+            KEY_TIME_CREATED_PRIVATE: lambda val: datetime.fromisoformat(val),
+            # Chat session attrs
+            KEY_MESSAGES_PRIVATE: lambda_list_val(),
         }
 
         constructor_kwargs: dict[str, Any] = {}
@@ -482,33 +620,47 @@ class _InstanceSerializer(BaseModel):
             else:
                 constructor_kwargs[k] = final_val
 
-        new_instance = cls(**constructor_kwargs)
+        # Let the validation know that the instance is created from serialized data
+        token = _DESERIALIZATION_IN_PROGRESS.set(True)
+        try:
+            new_instance = cls(**constructor_kwargs)
+        finally:
+            _DESERIALIZATION_IN_PROGRESS.reset(token)
 
-        # Set private attrs separately
+        # Set private attrs separately. Where a private attr is exposed through a
+        # public property carrying validation, assign via that property so the
+        # validation runs (instead of writing the backing attr directly and
+        # bypassing it); otherwise set the private attr directly.
         for priv_k, priv_v in private_attrs.items():
-            setattr(new_instance, priv_k, priv_v)
+            public_name = _PRIVATE_ATTR_PUBLIC_PROPERTY.get(priv_k)
+            if public_name is not None and isinstance(
+                getattr(type(new_instance), public_name, None), property
+            ):
+                setattr(new_instance, public_name, priv_v)
+            else:
+                setattr(new_instance, priv_k, priv_v)
 
         return new_instance
 
     @classmethod
-    def _convert_llm_cost_dict(cls, cost_dict: dict[str, Any]) -> _LLMCost:
+    def _convert_model_cost_dict(cls, cost_dict: dict[str, Any]) -> _ModelCost:
         """
-        Converts a dictionary containing _LLMCost data to an _LLMCost instance,
+        Converts a dictionary containing _ModelCost data to an _ModelCost instance,
         ensuring float values are converted to Decimal.
 
-        :param cost_dict: Dictionary containing _LLMCost data
+        :param cost_dict: Dictionary containing _ModelCost data
         :type cost_dict: dict[str, Any]
-        :return: An _LLMCost instance
-        :rtype: _LLMCost
+        :return: An _ModelCost instance
+        :rtype: _ModelCost
         """
-        from contextgem.internal.data_models import _LLMCost
+        from contextgem.internal.data_models import _ModelCost
 
         # Convert float values to Decimal
         cost_dict["input"] = Decimal(str(cost_dict["input"]))
         cost_dict["output"] = Decimal(str(cost_dict["output"]))
         cost_dict["total"] = Decimal(str(cost_dict["total"]))
 
-        return _LLMCost.from_dict(cost_dict)
+        return _ModelCost.from_dict(cost_dict)
 
     @classmethod
     def from_json(cls, json_string: str) -> Self:
@@ -523,9 +675,28 @@ class _InstanceSerializer(BaseModel):
         :type json_string: str
         :return: A new instance of the class with restored state.
         :rtype: Self
+        :raises json.JSONDecodeError: If the string is not a valid JSON. The error
+            gives the position of what is invalid, and does not hold the string.
+        :raises ValueError: If the JSON value is not an object with a class name,
+            i.e. not serialized data.
         :raises TypeError: If the class name in the serialized data doesn't match.
         """
-        obj_dict = json.loads(json_string)
+        try:
+            obj_dict = json.loads(json_string)
+        except json.JSONDecodeError as e:
+            # The error holds the whole string that failed to be parsed, as its
+            # `doc` attribute: the data of a model, with an API key if one was
+            # added to the data, or of a document, with all its text. The error
+            # is raised without it, e.g. for the code that reports the attributes
+            # of an error. Its message, with the position of what is invalid
+            # in the string, and its other attributes stay as they are.
+            e.doc = ""
+            raise
+        if not isinstance(obj_dict, dict) or KEY_CLASS_PRIVATE not in obj_dict:
+            raise ValueError(
+                "Missing class name in serialized data: a JSON object "
+                "with the class name is expected"
+            )
         if obj_dict[KEY_CLASS_PRIVATE] != cls.__name__:
             raise TypeError(
                 f"Class {obj_dict[KEY_CLASS_PRIVATE]} does not match {cls.__name__}"
@@ -557,21 +728,3 @@ class _InstanceSerializer(BaseModel):
         :raises NotImplementedError: Always raised to direct users to use to_json().
         """
         raise NotImplementedError("Use `to_json()` instead")
-
-    @field_validator("custom_data", check_fields=False)
-    @classmethod
-    def _validate_custom_data_serializable(cls, value: dict) -> dict:
-        """
-        Validates that the `custom_data` field is serializable to JSON.
-
-        :param value: The value of the `custom_data` field to validate.
-        :type value: dict
-        :return: The validated `custom_data` value.
-        :rtype: dict
-        :raises ValueError: If the `custom_data` value is not serializable.
-        """
-        from contextgem.internal.utils import _is_json_serializable
-
-        if not _is_json_serializable(value):
-            raise ValueError("`custom_data` must be JSON serializable.")
-        return value

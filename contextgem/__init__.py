@@ -1,58 +1,62 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
-ContextGem - Effortless LLM extraction from documents
+ContextGem - Extract structured data and insights from documents using LLMs and decision models
+
+Documentation: https://contextgem.shcherbak.ai/
+
+For coding agents and LLMs, https://contextgem.shcherbak.ai/llms.txt indexes
+the documentation, with a Markdown copy of each page.
+
+The documentation describes the latest release, and the docstrings of this
+package describe the version that is installed (``contextgem.__version__``):
+where the two differ, the docstrings apply. The classes and functions to use
+are those that this module exports (``contextgem.__all__``).
 """
 
-__version__ = "0.15.0"
+__version__ = "1.7.0"
 __author__ = "Shcherbak AI AS"
 
 from contextgem.public import (
     Aspect,
     BooleanConcept,
+    ChatSession,
+    ContextGemError,
+    ContextGemWarning,
     DateConcept,
     Document,
+    DocumentDecisionModel,
     DocumentLLM,
-    DocumentLLMGroup,
-    DocumentPipeline,
-    DocxConverter,
+    DocumentModelGroup,
     ExtractionPipeline,
     Image,
     JsonObjectClassStruct,
     JsonObjectConcept,
     JsonObjectExample,
     LabelConcept,
-    LLMPricing,
+    LLMToolLoopLimitError,
+    ModelAPIError,
+    ModelExtractionError,
+    ModelPricing,
+    ModelRefusalError,
     NumericalConcept,
     Paragraph,
     RatingConcept,
-    RatingScale,
     Sentence,
     StringConcept,
     StringExample,
+    ToolCallError,
+    UnknownPricesWarning,
     create_image,
     image_to_base64,
+    register_tool,
+    release_sat_model,
     reload_logger_settings,
 )
 
 
-__all__ = (
+__all__ = (  # noqa: RUF022 - grouped by kind
     # Aspects
     "Aspect",
     # Concepts
@@ -67,7 +71,6 @@ __all__ = (
     "Document",
     # Pipelines
     "ExtractionPipeline",
-    "DocumentPipeline",  # deprecated, will be removed in v1.0.0
     # Paragraphs
     "Paragraph",
     # Sentences
@@ -78,16 +81,29 @@ __all__ = (
     "StringExample",
     "JsonObjectExample",
     # LLMs
+    "ChatSession",
     "DocumentLLM",
-    "DocumentLLMGroup",
+    # Decision models
+    "DocumentDecisionModel",
+    # Model groups
+    "DocumentModelGroup",
     # Data models
-    "LLMPricing",
-    "RatingScale",  # deprecated, will be removed in v1.0.0
+    "ModelPricing",
     # Utils
     "create_image",
     "image_to_base64",
     "reload_logger_settings",
+    "release_sat_model",
     "JsonObjectClassStruct",
-    # Converters
-    "DocxConverter",
+    # Decorators
+    "register_tool",
+    # Exceptions and warnings
+    "ContextGemError",
+    "ModelAPIError",
+    "ModelExtractionError",
+    "ModelRefusalError",
+    "LLMToolLoopLimitError",
+    "ToolCallError",
+    "ContextGemWarning",
+    "UnknownPricesWarning",
 )

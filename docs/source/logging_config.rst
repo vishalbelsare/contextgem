@@ -1,33 +1,17 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:description: ContextGem: Logging Configuration Guide
+.. meta::
+   :description: How to set the level and the output of the ContextGem logger with environment variables, change them at runtime, read the log format, and filter its Python warnings.
 
 
 Logging Configuration
 ========================
 
-ContextGem provides comprehensive logging to help you monitor and debug the extraction process. You can control logging behavior using environment variables.
+ContextGem provides comprehensive logging to help you monitor and debug the extraction process. You can control logging behavior using environment variables. ContextGem uses a **namespaced logger** under the name ``contextgem``.
 
 
 ⚙️ Environment Variables
 --------------------------
 
-ContextGem uses a single environment variable for logging configuration:
+ContextGem uses the following environment variables for logging configuration:
 
 **CONTEXTGEM_LOGGER_LEVEL**
   Sets the logging level. Valid values are:
@@ -43,8 +27,13 @@ ContextGem uses a single environment variable for logging configuration:
 
   **Default:** ``INFO``
 
+**CONTEXTGEM_SUPPRESS_LITELLM_NOISE**
+  ContextGem hides the non-actionable log messages of ``litellm``, at any logging level, including ``OFF``. Set the variable to ``0`` to show these messages. With any other value, they stay hidden.
+
+  **Default:** ``1``
+
 .. warning::
-   **Not recommended:** Setting the level to ``OFF`` or above ``INFO`` (such as ``WARNING`` or ``ERROR``) may cause you to miss helpful messages, guidance, recommendations, and important information about the extraction process. The default ``INFO`` level provides a good balance of useful information without being too verbose.
+   **Not recommended:** Setting the level above ``INFO`` hides what ContextGem reports at that level, e.g. the retries and the fallback models that it tries. ``ERROR`` and above, or ``OFF``, also hide the warnings on what happens while it runs, e.g. an extraction that fails when ``raise_exception_on_extraction_error=False`` is passed. The default ``INFO`` level shows these without being too verbose.
 
 
 🔧 Setting Environment Variables
@@ -56,7 +45,7 @@ ContextGem uses a single environment variable for logging configuration:
 
    # Set logging level to WARNING
    export CONTEXTGEM_LOGGER_LEVEL=WARNING
-   
+
    # Disable logging completely
    export CONTEXTGEM_LOGGER_LEVEL=OFF
 
@@ -65,10 +54,10 @@ ContextGem uses a single environment variable for logging configuration:
 .. code-block:: python
 
    import os
-   
+
    # Set logging level to DEBUG
    os.environ["CONTEXTGEM_LOGGER_LEVEL"] = "DEBUG"
-   
+
    # Import ContextGem after setting environment variables
    import contextgem
 
@@ -76,15 +65,49 @@ ContextGem uses a single environment variable for logging configuration:
 🔄 Changing Settings at Runtime
 ---------------------------------
 
-If you need to change logging settings after importing ContextGem, use the ``reload_logger_settings()`` function:
+If you need to change logging settings after importing ContextGem, set the environment variables and call the ``reload_logger_settings()`` function, which applies both of them:
 
 .. literalinclude:: ../../dev/usage_examples/docstrings/utils/reload_logger_settings.py
    :language: python
    :caption: Changing logger settings at runtime
 
 
+⚠️ Warnings
+-------------
+
+ContextGem reports what needs your attention in one of two ways, by what it is about:
+
+- **What happens while ContextGem runs is logged**, at the ``WARNING`` level or above: e.g. an extraction that fails when ``raise_exception_on_extraction_error=False`` is passed to the extraction method, a chat response cut off at the max output tokens, a request that a model or its provider refuses to answer, or the answers that a decision model refuses to give in aspect extraction. Each occurrence is logged, and ``CONTEXTGEM_LOGGER_LEVEL`` controls these messages as any other.
+- **What in your code will not have the expected effect is issued as a Python warning** of the :class:`~contextgem.public.exceptions.ContextGemWarning` category, a subclass of ``UserWarning``: e.g. tools set on an LLM that is used for extraction, or an output language set together with a custom system message. Such a warning points to the line of your code that caused it, e.g. the line that creates the model, and Python shows it once for that line. The warning on a model whose costs cannot be calculated has a category of its own, :class:`~contextgem.public.exceptions.UnknownPricesWarning`, a subclass of ``ContextGemWarning`` (see :ref:`llm-unknown-prices-label`).
+
+Python warnings are not log messages: ``CONTEXTGEM_LOGGER_LEVEL`` does not affect them, and they are shown also with ``OFF``. Filter them with the standard ``warnings`` module, by their category, as a filter by the module of ContextGem does not match a warning that points to your code. In your tests, you can make them errors, to catch such code before it runs in production.
+
+.. code-block:: python
+
+   import warnings
+
+   from contextgem import ContextGemWarning
+
+   # Hide all the warnings of ContextGem
+   warnings.filterwarnings("ignore", category=ContextGemWarning)
+
+   # Or only some of them, by the start of the message
+   warnings.filterwarnings(
+       "ignore",
+       message="`output_language` applies to the extraction prompts only",
+       category=ContextGemWarning,
+   )
+
+   # Or make them errors, e.g. in your tests
+   warnings.filterwarnings("error", category=ContextGemWarning)
+
+
 📋 Log Format
 ---------------
+
+ContextGem writes its log to standard output (``sys.stdout``) with a handler of its own, and its logger does not pass the messages on to the root logger: a handler of your application, e.g. one that sends your logs to a log collector, does not get them, unless you add it to the ``contextgem`` logger (``logging.getLogger("contextgem").addHandler(...)``), where it stays when the settings are changed. With ``OFF``, it gets no messages, until the level is changed again.
+
+The errors that ContextGem logs on an answer of a model that cannot be used say where and how the answer is invalid, without its values, which can hold text of your documents. ``litellm`` logs with loggers of its own: if your application logs them at the ``DEBUG`` level, they log each request that ``litellm`` sends, its prompt included.
 
 ContextGem logs use the following format:
 
@@ -94,6 +117,8 @@ ContextGem logs use the following format:
 
 Each log entry includes:
 
-* Timestamp
+* Timestamp (with milliseconds)
 * Log level
 * Log message
+
+The timestamp and the level are in color where the log is written to a terminal. Written elsewhere, e.g. to a file or to the log of a CI job, the log has no color codes, unless the ``FORCE_COLOR`` environment variable is set, e.g. for a CI service that shows colors. With ``NO_COLOR`` set, the log has no colors at all (see `no-color.org <https://no-color.org/>`_). In a Jupyter notebook, whose output is not a terminal, set ``FORCE_COLOR=1`` to see the colors.

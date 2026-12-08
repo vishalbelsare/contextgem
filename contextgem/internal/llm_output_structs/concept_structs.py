@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module for computing and defining structures used for validating LLM responses parsed as JSON during
@@ -36,7 +21,7 @@ from typing import Any, cast
 from pydantic import BaseModel, ConfigDict, Field, RootModel, create_model
 
 from contextgem.internal.llm_output_structs.utils import _create_root_model
-from contextgem.internal.typings.aliases import NonEmptyStr, ReferenceDepth
+from contextgem.internal.typings.types import NonEmptyStr, ReferenceDepth
 
 
 @cache
@@ -90,7 +75,7 @@ def _get_concept_extraction_output_struct(
                 extracted_item_model_kwargs["reference_paragraphs"] = cast(
                     Any,
                     (
-                        list[reference_paragraph_model],
+                        list[reference_paragraph_model],  # ty: ignore[invalid-type-form]  # model built at runtime
                         ...,
                     ),
                 )
@@ -111,7 +96,7 @@ def _get_concept_extraction_output_struct(
         )
         concept_model_kwargs = {
             "concept_id": (NonEmptyStr, ...),
-            "extracted_items": (list[extracted_item_model], ...),
+            "extracted_items": (list[extracted_item_model], ...),  # ty: ignore[invalid-type-form]  # model built at runtime
         }
 
     else:
@@ -127,7 +112,7 @@ def _get_concept_extraction_output_struct(
         **cast(Any, concept_model_kwargs),
     )
 
-    dynamic_root_model = _create_root_model("DynamicRootModel", list[concept_model])
+    dynamic_root_model = _create_root_model("DynamicRootModel", list[concept_model])  # ty: ignore[invalid-type-form]  # model built at runtime
     return dynamic_root_model
 
 

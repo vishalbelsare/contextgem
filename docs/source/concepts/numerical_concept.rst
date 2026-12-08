@@ -1,21 +1,5 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:image: https://contextgem.dev/_static/docs_preview_image_numerical_concept.png
+.. meta::
+   :description: How to extract or calculate numbers (integers, floats or both) from a document or an aspect with NumericalConcept.
 
 NumericalConcept
 =================
@@ -28,11 +12,9 @@ NumericalConcept
 
 :class:`~contextgem.public.concepts.NumericalConcept` enables powerful numerical data extraction and analysis from documents, such as:
 
-* **Direct extraction**: retrieving explicitly stated values like prices, percentages, dates, or measurements
+* **Direct extraction**: retrieving explicitly stated values like prices, percentages, or measurements
 * **Calculated values**: computing sums, averages, growth rates, or other derived metrics
-* **Quantitative assessments**: determining counts, frequencies, totals, or numerical scores 
-
-The concept can work with integers, floating-point numbers, or both types based on your configuration.
+* **Quantitative assessments**: determining counts, frequencies, totals, or numerical scores
 
 
 💻 Usage Example
@@ -40,14 +22,8 @@ The concept can work with integers, floating-point numbers, or both types based 
 
 Here's a simple example of how to use :class:`~contextgem.public.concepts.NumericalConcept` to extract a price from a document:
 
-.. literalinclude:: ../../../dev/usage_examples/docs/concepts/numerical_concept/numerical_concept.py    
+.. literalinclude:: ../../../dev/usage_examples/docs/concepts/numerical_concept/numerical_concept.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/numerical_concept/numerical_concept.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 ⚙️ Parameters
 --------------
@@ -74,10 +50,14 @@ When creating a :class:`~contextgem.public.concepts.NumericalConcept`, you can s
      - ``str``
      - ``"any"``
      - The type of numerical values to extract. Available values: ``"int"``, ``"float"``, ``"any"``. When ``"any"`` is specified, the system will automatically determine whether to use an integer or floating-point representation based on the extracted value, choosing the most appropriate type for each numerical item.
-   * - ``llm_role``
+   * - ``model_role``
+     - ``str | None``
+     - ``None``
+     - The role label of the model that extracts the concept when a model group is used: the concept is routed to the model in the group with the same ``role``. With the default ``None``, the concept is routed to the model without a role. Ignored when a single model is used, as it extracts every concept it is given. For more details, see :ref:`model-roles-label`.
+   * - ``modality``
      - ``str``
-     - ``"extractor_text"``
-     - The role of the LLM responsible for extracting the concept. Available values: ``"extractor_text"``, ``"reasoner_text"``, ``"extractor_vision"``, ``"reasoner_vision"``. For more details, see :ref:`llm-roles-label`.
+     - ``"text"``
+     - The document content the concept is extracted from. Available values: ``"text"``, ``"image"``, ``"multimodal"`` (text and/or images, whichever the document has). ``"image"`` and ``"multimodal"`` are supported for document-level concepts only, and require an LLM that supports vision when the document has images. A concept with ``"image"`` cannot have ``add_references=True``. For more details, see :ref:`concept-modality-label`.
    * - ``add_justifications``
      - ``bool``
      - ``False``
@@ -85,7 +65,7 @@ When creating a :class:`~contextgem.public.concepts.NumericalConcept`, you can s
    * - ``justification_depth``
      - ``str``
      - ``"brief"``
-     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``.
+     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``. Concepts that differ in it, or in another of the extraction parameters, e.g. ``add_references``, are extracted in separate calls, each a request of its own (see :ref:`the extraction methods <llm-extraction-params-label>`).
    * - ``justification_max_sents``
      - ``int``
      - ``2``
@@ -101,7 +81,7 @@ When creating a :class:`~contextgem.public.concepts.NumericalConcept`, you can s
    * - ``singular_occurrence``
      - ``bool``
      - ``False``
-     - Whether this concept is restricted to having only one extracted item. If ``True``, only a single numerical value will be extracted. For numerical concepts, this parameter is particularly useful when you want to extract a single specific value rather than identifying multiple numerical values throughout the document. This helps distinguish between single-value concepts versus multi-value concepts (e.g., *"total contract value"* vs *"all payment amounts"*). Note that with advanced LLMs, this constraint may not be required as they can often infer the appropriate number of items to extract from the concept's name, description, and type.
+     - Whether this concept has at most one extracted item. If ``True``, at most one numerical value is extracted, and none if there is nothing to extract: an LLM that returns more than one is asked again, as for any other invalid data. For numerical concepts, this parameter is particularly useful when you want to extract a single specific value rather than identifying multiple numerical values throughout the document. This helps distinguish between single-value concepts versus multi-value concepts (e.g., *"total contract value"* vs *"all payment amounts"*). Without it, an LLM infers the number of items from the name and the description of the concept.
    * - ``custom_data``
      - ``dict``
      - ``{}``
@@ -114,22 +94,16 @@ When creating a :class:`~contextgem.public.concepts.NumericalConcept`, you can s
 🔍 References and Justifications for Extraction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-You can configure a :class:`~contextgem.public.concepts.NumericalConcept` to include justifications and references. Justifications help explain the reasoning behind the extracted values, while references point to the specific parts of the document where the numerical values were either directly found or from which they were calculated or inferred, helping to trace back extracted values to their source content even when the extraction involves complex calculations or mathematical reasoning:
+You can configure a :class:`~contextgem.public.concepts.NumericalConcept` to include justifications and references. Justifications explain the reasoning behind the extracted values, while references point to the parts of the document where the values were found or from which they were calculated or inferred:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/numerical_concept/refs_and_justifications.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/numerical_concept/refs_and_justifications.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 
 📊 Extracted Items
 --------------------
 
-When a :class:`~contextgem.public.concepts.NumericalConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item is an instance of the ``_NumericalItem`` class with the following attributes:
+When a :class:`~contextgem.public.concepts.NumericalConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item has the following attributes, its ``value`` an ``int``, a ``float``, or either, for ``numeric_type`` set to ``"int"``, ``"float"`` or ``"any"`` (default) respectively:
 
 .. list-table::
    :widths: 20 20 60
@@ -150,6 +124,12 @@ When a :class:`~contextgem.public.concepts.NumericalConcept` is extracted, it is
    * - ``reference_sentences``
      - list[:class:`~contextgem.public.sentences.Sentence`]
      - List of sentence objects where the numerical value was found or from which it was calculated or inferred (only if ``add_references=True`` and ``reference_depth="sentences"``)
+   * - ``reference_page_numbers``
+     - list[int]
+     - Numbers of the pages that the reference paragraphs and sentences are on, e.g. in a document created from a file converted with Docling (see :doc:`../documents/docling`) (only if ``add_references=True``). Empty if the references have no page numbers
+
+.. note::
+   To find the position of a reference paragraph or sentence in the document, e.g. to cite it or to retrieve its surrounding context, see :ref:`locating-paras-and-sents`.
 
 
 💡 Best Practices
@@ -159,11 +139,11 @@ Here are some best practices to optimize your use of :class:`~contextgem.public.
 
 - Provide a clear and specific description that helps the LLM understand exactly what numerical values to extract, using precise and unambiguous language in your concept names and descriptions. For numerical concepts, be explicit about the exact values you're seeking (e.g., *"the total contract value in USD"* rather than just *"contract value"*). Avoid vague terms that could lead to incorrect extractions—for example, use *"quarterly revenue figures in millions"* instead of *"revenue numbers"* to ensure consistent and accurate extractions.
 - Use the appropriate ``numeric_type`` based on what you expect to extract or calculate:
-  
+
   - Use ``"int"`` for counts, quantities, or whole numbers
   - Use ``"float"`` for prices, measurements, or values that may have decimal points
   - Use ``"any"`` when you're not sure or need to extract both types
-  
+
 - Break down complex numerical extractions into multiple simpler numerical concepts when appropriate. Instead of one concept extracting *"all financial metrics,"* consider separate concepts for *"revenue figures,"* *"expense amounts,"* and *"profit margins."* This provides more structured data and makes it easier to process the results for specific purposes.
 - Enable justifications (using ``add_justifications=True``) when you need to understand the reasoning behind the LLM's numerical extractions, especially when calculations or conversions are involved.
 - Enable references (using ``add_references=True``) when you need to trace back to specific parts of the document that contained the numerical values or were used to calculate derived values.

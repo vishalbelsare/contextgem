@@ -1,19 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Internal registry and utilities for connecting internal logic to the
@@ -41,7 +27,8 @@ These mappings enable two core operations:
 
 from __future__ import annotations
 
-from typing import Any, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar, overload
 
 from pydantic import BaseModel
 
@@ -69,7 +56,7 @@ def _resolve_public_type(source_type: type[_TModel] | str) -> type[_TModel]:
                 internal_cls.__name__ == source_type
                 or f"{internal_cls.__module__}.{internal_cls.__name__}" == source_type
             ):
-                return public_cls
+                return public_cls  # ty: ignore[invalid-explicit-return]
         raise RuntimeError(
             f"No public class mapping registered for type name: {source_type!r}"
         )
@@ -79,7 +66,7 @@ def _resolve_public_type(source_type: type[_TModel] | str) -> type[_TModel]:
         raise RuntimeError(
             f"No public class mapping registered for type: {source_type!r}"
         )
-    return mapped
+    return mapped  # ty: ignore[invalid-explicit-return]
 
 
 def _publicize(source_type: type[_TModel], /, **data: Any) -> _TModel:
@@ -99,11 +86,23 @@ def _publicize(source_type: type[_TModel], /, **data: Any) -> _TModel:
     return target_cls(**data)
 
 
+@overload
+def _expose_in_registry(cls: type[_TModel], /) -> type[_TModel]: ...
+
+
+@overload
+def _expose_in_registry(
+    cls: None = None,
+    *,
+    additional_key: type[BaseModel] | None = None,
+) -> Callable[[type[_TModel]], type[_TModel]]: ...
+
+
 def _expose_in_registry(
     cls: type[_TModel] | None = None,
     *,
-    additional_key: type[_TModel] | None = None,
-) -> type[_TModel] | Any:
+    additional_key: type[BaseModel] | None = None,
+) -> type[_TModel] | Callable[[type[_TModel]], type[_TModel]]:
     """
     Class decorator to mark classes as exposed on the public API surface by registering
     a self-mapping in the type registry.
@@ -117,7 +116,7 @@ def _expose_in_registry(
     :param cls: The class being decorated (automatically supplied when used as a decorator).
     :type cls: type[_TModel] | None
     :param additional_key: An additional class to map to the decorated class in the registry.
-    :type additional_key: type[_TModel] | None
+    :type additional_key: type[BaseModel] | None
     :return: The original class when used as a decorator, or a decorator function when used with arguments.
     :rtype: type[_TModel] | Callable[[type[_TModel]], type[_TModel]]
     """

@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Module providing base classes for document paragraphs and sentences.
@@ -22,17 +7,15 @@ Module providing base classes for document paragraphs and sentences.
 
 from __future__ import annotations
 
-from typing import Any
+from copy import deepcopy
+from typing import Any, Self
 
 from pydantic import Field, field_validator, model_validator
-from typing_extensions import Self
 
 from contextgem.internal.base.instances import _InstanceBase
-from contextgem.internal.base.md_text import _MarkdownTextAttributesProcessor
 from contextgem.internal.decorators import _disable_direct_initialization
-from contextgem.internal.loggers import logger
-from contextgem.internal.typings.aliases import NonEmptyStr
-from contextgem.internal.utils import _contains_linebreaks
+from contextgem.internal.registry import _publicize
+from contextgem.internal.typings.types import NonEmptyStr, PageNumber
 
 
 class _ParasAndSentsBase(_InstanceBase):
@@ -43,30 +26,31 @@ class _ParasAndSentsBase(_InstanceBase):
     additional_context: NonEmptyStr | None = Field(
         default=None,
         description=(
-            "Optional supplementary information without linebreaks; used to enrich prompts."
+            "Optional supplementary information; used to enrich prompts, where "
+            "its whitespace, line breaks included, is collapsed to single spaces."
+        ),
+    )
+    page_numbers: list[PageNumber] = Field(
+        default_factory=list,
+        description=(
+            "Numbers of the pages of the document that the text is on, from 1; "
+            "not sent to the models."
         ),
     )
 
-    @field_validator("additional_context")
+    @field_validator("page_numbers")
     @classmethod
-    def _validate_additional_context(cls, additional_context: str | None) -> str | None:
+    def _validate_page_numbers(cls, page_numbers: list[int]) -> list[int]:
         """
-        Validates the optional 'additional_context' attribute by checking for line breaks
-        in the string, if provided. If line breaks are detected, a warning is logged to inform
-        the user that such input may lead to unexpected behavior, as the LLM may not be able
-        to process such input correctly due to the structure of the prompt.
+        Puts the page numbers in ascending order, without repetitions, e.g. for
+        a text that is on two pages and was found in several parts.
 
-        :param additional_context: The optional string to be validated for line breaks.
-        :type additional_context: str | None
-        :return: The unmodified 'additional_context' value after validation.
-        :rtype: str | None
+        :param page_numbers: The page numbers.
+        :type page_numbers: list[int]
+        :return: The page numbers in ascending order, each once.
+        :rtype: list[int]
         """
-        if additional_context is not None and _contains_linebreaks(additional_context):
-            logger.warning(
-                f"Additional context of `{cls.__name__}` contains line breaks. "
-                f"This may cause unexpected behavior."
-            )
-        return additional_context
+        return sorted(set(page_numbers))
 
 
 @_disable_direct_initialization
@@ -83,7 +67,7 @@ class _Sentence(_ParasAndSentsBase):
 
 
 @_disable_direct_initialization
-class _Paragraph(_ParasAndSentsBase, _MarkdownTextAttributesProcessor):
+class _Paragraph(_ParasAndSentsBase):
     """
     Internal implementation of the Paragraph class.
     """
@@ -111,38 +95,50 @@ class _Paragraph(_ParasAndSentsBase, _MarkdownTextAttributesProcessor):
         :raises ValueError: If attempting to reassign a restricted attribute
             after it has already been assigned to a *truthy* value.
         """
-        if name in ["sentences", "_md_text"] and getattr(self, name, None):
-            # Prevent sentences and _md_text reassignment once populated,
+        if name == "sentences" and getattr(self, name, None):
+            # Prevent sentences reassignment once populated,
             # to prevent inconsistencies in analysis.
             raise ValueError(
                 f"The attribute `{name}` cannot be changed once populated."
             )
-        if name == "_md_text":
-            self._validate_md_text(value)
         super().__setattr__(name, value)
 
     @model_validator(mode="after")
     def _validate_paragraph_post(self) -> Self:
         """
-        Verifies that:
-        - all sentences within the `sentences` attribute, if they exist, have their
-            raw text content found within the `raw_text` attribute of the paragraph.
-        - when `_md_text` is populated, `raw_text` is also populated.
+        Verifies that all sentences within the `sentences` attribute, if they exist,
+        have their raw text content found within the `raw_text` attribute of the paragraph.
 
         :return: The validated Paragraph instance.
         :rtype: Self
         :raises ValueError: If any sentence's raw text is not matched within
-            the paragraph's raw text, or if `_md_text` is provided without `raw_text`
-            being set.
+            the paragraph's raw text.
         """
         if self.sentences and not all(
             i.raw_text in self.raw_text for i in self.sentences
         ):
             raise ValueError("Not all sentences were matched in paragraph text.")
 
-        if self._md_text and not self.raw_text:
-            raise ValueError(
-                "Paragraph's `_md_text` cannot be populated without `raw_text` being set."
-            )
-
         return self
+
+    def _make_sentence(self, raw_text: str) -> _Sentence:
+        """
+        Returns a sentence of the paragraph, not yet assigned to it, e.g. one
+        segmented from its text. The sentence inherits the additional context and
+        the pages of the paragraph, with a copy of its custom data, whose nested
+        values, e.g. the Docling data of a paragraph, the sentence does not share
+        with the paragraph or with its other sentences.
+
+        :param raw_text: The text of the sentence, found in the text of
+            the paragraph.
+        :type raw_text: str
+        :return: The sentence.
+        :rtype: _Sentence
+        """
+        return _publicize(
+            _Sentence,
+            raw_text=raw_text,
+            custom_data=deepcopy(self.custom_data),
+            additional_context=self.additional_context,
+            page_numbers=self.page_numbers,
+        )

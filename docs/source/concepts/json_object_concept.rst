@@ -1,21 +1,5 @@
-.. 
-   ContextGem
-   
-   Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-   
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-   
-       http://www.apache.org/licenses/LICENSE-2.0
-   
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
-:og:image: https://contextgem.dev/_static/docs_preview_image_json_object_concept.png
+.. meta::
+   :description: How to extract structured data as JSON objects with JsonObjectConcept, with a structure that you define as a dictionary or as classes, including nested ones.
 
 JsonObjectConcept
 ==================
@@ -32,8 +16,6 @@ JsonObjectConcept
 * **Standardized formats**: consistent data extraction following predefined schemas for reliable downstream processing
 * **Complex entity extraction**: comprehensive extraction of entities with multiple attributes and relationships
 
-This concept type offers the flexibility to define precise schemas that match your data requirements, ensuring that extracted information maintains structural integrity and relationships between different data elements.
-
 
 💻 Usage Example
 ------------------
@@ -42,12 +24,6 @@ Here's a simple example of how to use :class:`~contextgem.public.concepts.JsonOb
 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/json_object_concept/json_object_concept.py
    :language: python
-
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/json_object_concept/json_object_concept.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
 
 
 ⚙️ Parameters
@@ -79,10 +55,14 @@ When creating a :class:`~contextgem.public.concepts.JsonObjectConcept`, you can 
      - ``list[JsonObjectExample]``
      - ``[]``
      - Optional. Example JSON objects illustrating the concept usage. Such examples must conform to the ``structure`` schema. Examples significantly improve extraction accuracy by showing the LLM concrete instances of the expected output format and content patterns. This is particularly valuable for complex schemas with nested structures or when there are specific formatting conventions that should be followed (e.g., how dates, identifiers, or specialized fields should be represented). Examples also help clarify how to handle edge cases or ambiguous information in the source document.
-   * - ``llm_role``
+   * - ``model_role``
+     - ``str | None``
+     - ``None``
+     - The role label of the model that extracts the concept when a model group is used: the concept is routed to the model in the group with the same ``role``. With the default ``None``, the concept is routed to the model without a role. Ignored when a single model is used, as it extracts every concept it is given. For more details, see :ref:`model-roles-label`.
+   * - ``modality``
      - ``str``
-     - ``"extractor_text"``
-     - The role of the LLM responsible for extracting the concept. Available values: ``"extractor_text"``, ``"reasoner_text"``, ``"extractor_vision"``, ``"reasoner_vision"``. For more details, see :ref:`llm-roles-label`.
+     - ``"text"``
+     - The document content the concept is extracted from. Available values: ``"text"``, ``"image"``, ``"multimodal"`` (text and/or images, whichever the document has). ``"image"`` and ``"multimodal"`` are supported for document-level concepts only, and require an LLM that supports vision when the document has images. A concept with ``"image"`` cannot have ``add_references=True``. For more details, see :ref:`concept-modality-label`.
    * - ``add_justifications``
      - ``bool``
      - ``False``
@@ -90,7 +70,7 @@ When creating a :class:`~contextgem.public.concepts.JsonObjectConcept`, you can 
    * - ``justification_depth``
      - ``str``
      - ``"brief"``
-     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``.
+     - Justification detail level. Available values: ``"brief"``, ``"balanced"``, ``"comprehensive"``. Concepts that differ in it, or in another of the extraction parameters, e.g. ``add_references``, are extracted in separate calls, each a request of its own (see :ref:`the extraction methods <llm-extraction-params-label>`).
    * - ``justification_max_sents``
      - ``int``
      - ``2``
@@ -106,7 +86,7 @@ When creating a :class:`~contextgem.public.concepts.JsonObjectConcept`, you can 
    * - ``singular_occurrence``
      - ``bool``
      - ``False``
-     - Whether this concept is restricted to having only one extracted item. If ``True``, only a single JSON object will be extracted. For JSON object concepts, this parameter is particularly useful when you want to extract a comprehensive structured representation of a single entity (e.g., "product specifications" or "company profile") rather than multiple instances of structured data scattered throughout the document. This is especially valuable when extracting complex nested objects that aggregate information from different parts of the document into a cohesive whole. Note that with advanced LLMs, this constraint may not be required as they can often infer the appropriate number of objects to extract from the concept's name, description, and schema structure.
+     - Whether this concept has at most one extracted item. If ``True``, at most one JSON object is extracted, and none if there is nothing to extract: an LLM that returns more than one is asked again, as for any other invalid data. For JSON object concepts, this parameter is particularly useful when you want to extract a comprehensive structured representation of a single entity (e.g., "product specifications" or "company profile") rather than multiple instances of structured data scattered throughout the document. This is especially valuable when extracting complex nested objects that aggregate information from different parts of the document into a cohesive whole. Without it, an LLM infers the number of items from the name and the description of the concept.
    * - ``custom_data``
      - ``dict``
      - ``{}``
@@ -116,7 +96,7 @@ When creating a :class:`~contextgem.public.concepts.JsonObjectConcept`, you can 
 🏗️ Defining Structure
 -----------------------
 
-The ``structure`` parameter defines the schema for the data you want to extract. JsonObjectConcept uses Pydantic models internally to validate all structures, ensuring type safety and data integrity. You can define this structure using either dictionaries or classes. Dictionary-based definitions provide a simpler abstraction for defining JSON object structures, while still benefiting from Pydantic's robust validation system under the hood.
+The ``structure`` parameter defines the schema for the data you want to extract. The structure is checked when the concept is created, and each extracted value is validated against it (see below), whether the structure is a dictionary or a class.
 
 You can define the structure in several ways:
 
@@ -132,19 +112,26 @@ You can define the structure in several ways:
 
 3. **Using a Python class with type annotations:**
 
-While dictionary structures provide the simplest way to define JSON schemas, you may prefer to use class definitions if that better fits your codebase style. You can define your structure using a Python class with type annotations:
+While dictionary structures provide the simplest way to define JSON schemas, you may prefer to use class definitions if that better fits your codebase style:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/json_object_concept/structure/simple_class_structure.py
    :language: python
 
 4. **Using nested classes for complex structures:**
 
-If you prefer to use class definitions for hierarchical data structures (already supported by dictionary structures), you can use nested class definitions. This approach offers a more object-oriented style that may better align with your existing codebase, especially when working with dataclasses or Pydantic models in your application code.
-
-When using nested class definitions, all classes in the structure must inherit from the ``JsonObjectClassStruct`` utility class to enable automatic conversion of the whole class hierarchy to a dictionary structure:
+For hierarchical data structures, you can also use nested class definitions, e.g. when your application code already has dataclasses or Pydantic models for the data. A field whose type is another class, or a list of such a class, is converted to a nested structure, at any depth:
 
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/json_object_concept/structure/nested_class_structure.py
    :language: python
+
+The types of the fields are read with ``typing.get_type_hints()``, which finds the classes of the module. A class defined inside a function, in a module with ``from __future__ import annotations``, is not found that way: the types of the fields are then strings, which name classes local to the function. For such classes, let each class of the structure inherit from :class:`~contextgem.public.utils.JsonObjectClassStruct`, with which a class is found among the classes of the functions that the class naming it is defined in, or define the classes at module level. Otherwise, the concept raises ``ValueError`` when it is created.
+
+**Supported types and validation**
+
+- The types of the fields are JSON types: ``str``, ``int``, ``float``, ``bool``, ``Literal`` of such values or of ``None``, unions of types (``X | Y`` or ``Union[X, Y]``, e.g. ``str | None`` for a value that the document may not have), lists (``list[X]``, or ``[X]`` for an ``X`` that is not a list or a mapping), mappings (``dict[str, X]``), nested structures, and lists of nested structures. ``Optional[X]`` (or ``X | None``) is supported for the primitive types and ``Literal`` only; a field of such a type may be left out of an extracted value.
+- The keys of a mapping must be strings, i.e. of type ``str`` or a ``Literal`` of strings, as the keys of a JSON object are strings. A structure with a mapping with keys of another type, e.g. ``dict[int, str]``, is rejected.
+- A field name can be any non-empty string that does not start with an underscore, e.g. ``"model name"`` or ``"json"``.
+- The extracted values are validated strictly: a value is not converted to the type of its field, except that an integer is accepted for a ``float``, and a ``Literal`` accepts a value only of the type of its own value, e.g. ``Literal[1]`` does not accept ``true`` or ``1.0``. A value that does not conform to the structure, e.g. that has a field that the structure does not have, is invalid data, which the LLM is asked again for.
 
 
 🚀 Advanced Usage
@@ -158,12 +145,6 @@ You can provide examples of structured JSON objects to improve extraction accura
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/json_object_concept/adding_examples.py
    :language: python
 
-.. raw:: html
-
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/json_object_concept/adding_examples.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
-
 🔍 References and Justifications for Extraction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -172,11 +153,37 @@ You can configure a :class:`~contextgem.public.concepts.JsonObjectConcept` to in
 .. literalinclude:: ../../../dev/usage_examples/docs/concepts/json_object_concept/refs_and_justifications.py
    :language: python
 
-.. raw:: html
 
-   <a target="_blank" href="https://colab.research.google.com/github/shcherbak-ai/contextgem/blob/main/dev/notebooks/docs/concepts/json_object_concept/refs_and_justifications.ipynb">
-     <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-   </a>
+📊 Extracted Items
+--------------------
+
+When a :class:`~contextgem.public.concepts.JsonObjectConcept` is extracted, it is populated with **a list of extracted items** accessible through the ``.extracted_items`` property. Each item has the following attributes:
+
+.. list-table::
+   :widths: 20 20 60
+   :header-rows: 1
+
+   * - Attribute
+     - Type
+     - Description
+   * - ``value``
+     - dict
+     - The extracted JSON object, which conforms to the structure of the concept
+   * - ``justification``
+     - str
+     - Explanation of why this object was extracted (only if ``add_justifications=True``)
+   * - ``reference_paragraphs``
+     - list[:class:`~contextgem.public.paragraphs.Paragraph`]
+     - List of paragraph objects that informed the extraction (only if ``add_references=True``)
+   * - ``reference_sentences``
+     - list[:class:`~contextgem.public.sentences.Sentence`]
+     - List of sentence objects that informed the extraction (only if ``add_references=True`` and ``reference_depth="sentences"``)
+   * - ``reference_page_numbers``
+     - list[int]
+     - Numbers of the pages that the reference paragraphs and sentences are on, e.g. in a document created from a file converted with Docling (see :doc:`../documents/docling`) (only if ``add_references=True``). Empty if the references have no page numbers
+
+.. note::
+   To find the position of a reference paragraph or sentence in the document, e.g. to cite it or to retrieve its surrounding context, see :ref:`locating-paras-and-sents`.
 
 
 💡 Best Practices

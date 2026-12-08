@@ -1,20 +1,5 @@
-#
-# ContextGem
-#
-# Copyright 2025 Shcherbak AI AS. All rights reserved. Developed by Sergii Shcherbak.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
+# SPDX-FileCopyrightText: Shcherbak AI AS
+# SPDX-License-Identifier: Apache-2.0
 
 """
 Utilities for identifying and extracting type information from classes.
@@ -84,7 +69,7 @@ def _has_custom_validation_or_field_options(cls: Any) -> bool:
 
     # Check for field-level options
     if hasattr(cls, "model_fields"):
-        for _, field in cls.model_fields.items():
+        for field in cls.model_fields.values():
             # Check if default is explicitly set
             if str(field.default) != "PydanticUndefined" and field.default is not None:
                 return True
@@ -150,6 +135,31 @@ def _get_model_fields(cls) -> dict[str, Any]:
     :return: Dictionary of field names to types
     """
     return get_type_hints(cls)
+
+
+def _get_unresolved_class_advice(error: Exception) -> str:
+    """
+    Returns the advice on an error of the conversion of a class structure whose
+    annotations name a class that cannot be found, e.g. a class defined inside
+    a function, in a module with ``from __future__ import annotations``: there,
+    the annotations are strings, which are resolved in the namespace of the module,
+    where a class local to a function is not.
+
+    :param error: The error of the conversion.
+    :type error: Exception
+    :return: The advice, to follow the message of the error, or an empty string
+        for an error of another kind.
+    :rtype: str
+    """
+    if not isinstance(error, NameError):
+        return ""
+    return (
+        ". A class defined inside a function, in a module with `from __future__ "
+        "import annotations`, is found by the annotations that name it only if it "
+        "inherits from JsonObjectClassStruct, as the classes that name it do. "
+        "Let the classes of the structure inherit from JsonObjectClassStruct, "
+        "define them at module level, or give the structure as a dictionary"
+    )
 
 
 def _raise_dict_class_type_error(
